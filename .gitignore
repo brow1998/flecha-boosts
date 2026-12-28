@@ -1,0 +1,15 @@
+__pycache__/
+# Segredo: chave limitada do Watchfolio.
+chave
+# Dados pessoais e caches.
+crunchyroll.com/watchfolio.json
+crunchyroll.com/pares.txt
+crunchyroll.com/pares-auto.json
+crunchyroll.com/mal-auto.json
+crunchyroll.com/mal-ids.json
+# Gerados por crunchyroll.com/monta.py.
+crunchyroll.com/crunchyroll.com.css
+crunchyroll.com/crunchyroll.com.ts
+.teste-tmp.ts
+# Código do Flecha, não deste projeto.
+backup-flecha/

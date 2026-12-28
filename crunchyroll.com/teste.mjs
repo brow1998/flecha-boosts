@@ -1,0 +1,41 @@
+// Confere a leitura da legenda e o casamento de título. Uso: node --experimental-transform-types teste.mjs
+import assert from 'node:assert';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
+const src = readFileSync(new URL('./modelo.ts', import.meta.url), 'utf8');
+const tmp = new URL('./.teste-tmp.ts', import.meta.url);
+writeFileSync(tmp, 'type Cue = any;\nexport ' + src.slice(src.indexOf('function parseAss'), src.indexOf('async function loadCues')) + '\nexport ' + src.slice(src.indexOf('const plain ='), src.indexOf('const samePick')) + '\nexport ' + src.slice(src.indexOf('const samePick'), src.indexOf('async function findFresh')).replaceAll('Fresh', 'any') + '\nconst PT = true, LANG = "", api = (url) => globalThis.pagina(url), localStorage = { getItem: () => null, setItem() {} };\n' + src.slice(src.indexOf('type Season ='), src.indexOf('const LANG =')).replace('const code =', 'export const code =').replace('function arrange', 'export function arrange').replace('async function numbering', 'export async function numbering'));
+try {
+  const { parseAss, samePick, code, arrange, numbering } = await import(tmp);
+  const d = (style, text) => `Dialogue: 0,0:01:07.38,0:01:12.17,${style},FERN,0,0,0,,${text}`;
+  assert.deepEqual(parseAss(d('Default', '{\\i1}Oi, Stark,\\Ntudo bem?')), [{ start: 67.38, end: 72.17, text: 'Oi, Stark,\ntudo bem?', top: false }]);
+  assert.equal(parseAss(d('Signs', 'Placa')).length, 0);
+  assert.equal(parseAss(d('Default', '{\\pos(1,2)}Placa')).length, 0);
+  assert.equal(parseAss(d('DefaultTop', 'Alto'))[0].top, true);
+  const eps = { s2: [['13.5', 13], ['14', 14]], s3: [['48', 48]] };
+  globalThis.pagina = async (url) => ({ data: url.includes('/seasons?') ? [['s1', 'JJK', 24], ['s2', 'JJK Season 2', 23], ['f', 'JJK: The Movie', 1], ['s3', '3ª Temporada', 12]].map(([id, title, n]) => ({ id, title, number_of_episodes: n, versions: [{ guid: id + 'pt' }] })) : eps[url.match(/seasons\/(\w+)/)[1]].map(([episode, episode_number]) => ({ episode, episode_number })) });
+  const ep = (season_id, episode_number) => ({ series_id: 'JJ', series_title: 'JJK', season_id, season_number: 5, episode_number });
+  const lista = [ep('s1', 7), ep('s2', 15), ep('s3pt', 48), ep('s3', 50), ep('f', 1)];
+  await Promise.all([numbering(lista), numbering(lista)]);
+  assert.deepEqual(lista.map(code), ['S01E07', 'S02E02', 'S03E01', 'S03E03', '']);
+  // Listas reais da Crunchyroll: [título, episódios].
+  const abas = (nome, ...lista) => arrange(lista.map(([title, count]) => ({ title, count })), [nome]).map((s) => [s.top, s.sub].filter(Boolean).join(' / '));
+  const DS = 'Demon Slayer: Kimetsu no Yaiba';
+  assert.deepEqual(abas(DS, [DS, 26], ['The Movie: Mugen Train', 1], [`${DS} TV Specials`, 5], [`${DS} Arco do Trem Infinito`, 7], [`${DS} Hashira Training Arc`, 8]),
+    ['Temporada 1', 'Temporada 2 / Arco do Trem Infinito', 'Temporada 3 / Hashira Training Arc', 'Mugen Train / Filme', 'TV Specials / Especial']);
+  assert.deepEqual(abas('JUJUTSU KAISEN', ['JUJUTSU KAISEN', 24], ['JUJUTSU KAISEN Season 2', 23], ['JUJUTSU KAISEN: Hidden Inventory / Premature Death – The Movie', 1], ['3ª Temporada', 12]).slice(0, 3), ['Temporada 1', 'Temporada 2', 'Temporada 3']);
+  assert.deepEqual(abas('My Hero Academia', ['My Hero Academia S6', 26], ['Memories', 4], ['My Hero Academia S6', 21], ['FINAL SEASON', 12]), ['Temporada 6', 'Temporada 7', 'Temporada 8 / FINAL SEASON', 'Memories / Especial']);
+  assert.deepEqual(abas('One Piece', ['One Piece Edição Especial (HD) - East Blue (001-061)', 61], ['East Blue Special Edition HD, Subtitled (1-61)', 61], ['Alabasta (62-143)', 82], ['Elbaph (1156-current)', 25]),
+    ['East Blue / 1–61', 'Alabasta / 62–143', 'Elbaph / 1156+', 'East Blue Special Edition HD, Subtitled (1-61) / Outra versão']);
+  assert.deepEqual(abas('Black Clover', ['Season 1 Part 1', 51], ['Season 1 Part 2', 51], ['OVA', 1], ['Season 2', 13]), ['Temporada 1 · Parte 1 / 1–51', 'Temporada 1 · Parte 2 / 52–102', 'Temporada 2', 'OVA']);
+  assert.deepEqual(abas('Blue Exorcist', ['Blue Exorcist', 25], ['(Leg) Blue Exorcist: Kyoto Saga', 12]), ['Temporada 1', 'Temporada 2 / Kyoto Saga']);
+  assert.deepEqual(abas('Solo Leveling', ['Solo Leveling (Korean Version)', 13], ['Solo Leveling Season 2 -Arise from the Shadow- (Korean Version)', 13]), ['Temporada 1', 'Temporada 2 / Arise from the Shadow']);
+  assert.deepEqual(abas('Naruto Shippuden', ['Part 1', 32], ['Part 2', 4]), ['Parte 1 / 1–32', 'Parte 2 / 33–36']);
+  const achados = [{ id: 'A', title: 'Dororo (Clássico)', year: 1969 }, { id: 'B', title: 'DORORO!', year: 2019 }];
+  assert.equal(samePick({ title: 'Dororo', year: 2019 }, achados), 'B');
+  assert.equal(samePick({ title: 'Dororo', year: 1997 }, achados), '');
+  assert.equal(code({ season_title: 'JUJUTSU KAISEN Season 3', season_number: 5, episode_number: 48 }), 'S03E48');
+  assert.equal(code({ season_title: '2ª Temporada', season_number: 4, episode_number: 1 }), 'S02E01');
+  assert.equal(code({ season_title: 'KILL BLUE', season_number: 1, episode_number: 2 }), 'S01E02');
+  assert.equal(code({ season_title: 'Especiais', season_number: 1, episode_number: null, episode: 'OVA' }), 'OVA');
+  console.log('ok');
+} finally { rmSync(tmp); }
