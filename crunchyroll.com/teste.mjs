@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 const src = readFileSync(new URL('./modelo.ts', import.meta.url), 'utf8');
 const tmp = new URL('./.teste-tmp.ts', import.meta.url);
-writeFileSync(tmp, 'type Cue = any;\nexport ' + src.slice(src.indexOf('function parseAss'), src.indexOf('async function loadCues')) + '\nexport ' + src.slice(src.indexOf('const plain ='), src.indexOf('const samePick')) + '\nexport ' + src.slice(src.indexOf('const samePick'), src.indexOf('async function findFresh')).replaceAll('Fresh', 'any') + '\nconst PT = true, LANG = "", api = (url) => globalThis.pagina(url), localStorage = { getItem: () => null, setItem() {} };\n' + src.slice(src.indexOf('type Season ='), src.indexOf('const LANG =')).replace('const code =', 'export const code =').replace('function arrange', 'export function arrange').replace('async function numbering', 'export async function numbering'));
+writeFileSync(tmp, 'type Cue = any;\nexport ' + src.slice(src.indexOf('function parseAss'), src.indexOf('async function loadCues')) + '\nexport ' + src.slice(src.indexOf('const plain ='), src.indexOf('const samePick')) + '\nexport ' + src.slice(src.indexOf('const samePick'), src.indexOf('async function findFresh')).replaceAll('Fresh', 'any') + '\nconst PT = true, LANG = "", api = (url) => globalThis.pagina(url), localStorage = { getItem: () => null, setItem(_, v) { globalThis.guardado = JSON.parse(v); } };\n' + src.slice(src.indexOf('type Season ='), src.indexOf('const LANG =')).replace('const code =', 'export const code =').replace('function arrange', 'export function arrange').replace('async function numbering', 'export async function numbering'));
 try {
   const { parseAss, samePick, code, arrange, numbering } = await import(tmp);
   const d = (style, text) => `Dialogue: 0,0:01:07.38,0:01:12.17,${style},FERN,0,0,0,,${text}`;
@@ -12,11 +12,21 @@ try {
   assert.equal(parseAss(d('Default', '{\\pos(1,2)}Placa')).length, 0);
   assert.equal(parseAss(d('DefaultTop', 'Alto'))[0].top, true);
   const eps = { s2: [['13.5', 13], ['14', 14]], s3: [['48', 48]] };
-  globalThis.pagina = async (url) => ({ data: url.includes('/seasons?') ? [['s1', 'JJK', 24], ['s2', 'JJK Season 2', 23], ['f', 'JJK: The Movie', 1], ['s3', '3ª Temporada', 12]].map(([id, title, n]) => ({ id, title, number_of_episodes: n, versions: [{ guid: id + 'pt' }] })) : eps[url.match(/seasons\/(\w+)/)[1]].map(([episode, episode_number]) => ({ episode, episode_number })) });
+  let pedidos = 0;
+  globalThis.pagina = async (url) => (pedidos++, { data: url.includes('/seasons?') ? [['s1', 'JJK', 24], ['s2', 'JJK Season 2', 23], ['f', 'JJK: The Movie', 1], ['s3', '3ª Temporada', 12]].map(([id, title, n]) => ({ id, title, number_of_episodes: n, versions: [{ guid: id + 'pt' }] })) : eps[url.match(/seasons\/(\w+)/)[1]].map(([episode, episode_number]) => ({ episode, episode_number })) });
   const ep = (season_id, episode_number) => ({ series_id: 'JJ', series_title: 'JJK', season_id, season_number: 5, episode_number });
   const lista = [ep('s1', 7), ep('s2', 15), ep('s3pt', 48), ep('s3', 50), ep('f', 1)];
   await Promise.all([numbering(lista), numbering(lista)]);
   assert.deepEqual(lista.map(code), ['S01E07', 'S02E02', 'S03E01', 'S03E03', '']);
+  // Temporada fora da lista: vale o número do site, sem perguntar de novo.
+  const fora = ep('sumida', 4);
+  fora.series_id = 'KK';
+  await numbering([fora]);
+  const antes = pedidos;
+  await numbering([fora, ...lista]);
+  assert.deepEqual([code(fora), pedidos - antes], ['S05E04', 0]);
+  await numbering([{ ...fora, season_id: 'sumida2' }]);
+  assert.deepEqual([guardado.KK.list.sumida, guardado.KK.list.sumida2], [null, null]);
   // Listas reais da Crunchyroll: [título, episódios].
   const abas = (nome, ...lista) => arrange(lista.map(([title, count]) => ({ title, count })), [nome]).map((s) => [s.top, s.sub].filter(Boolean).join(' / '));
   const DS = 'Demon Slayer: Kimetsu no Yaiba';

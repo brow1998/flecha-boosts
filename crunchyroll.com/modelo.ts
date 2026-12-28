@@ -429,12 +429,17 @@ function arrange(list: { title: string; count: number }[], names: string[]): Sea
 // Temporada da Crunchyroll → número arrumado: 0 conta os episódios direto (One Piece), -1 é especial.
 // `first`: primeiro episódio de cada temporada, para a conta recomeçar nela (o 48 de Jujutsu Kaisen é o 1 da 3ª).
 const NUMBERS = 'cr-temporadas2';
-let numbers: Record<string, { at: number; list: Record<string, number>; opens: Record<number, string>; first: Record<number, number> }> = {};
+let numbers: Record<string, { at: number; list: Record<string, number | null>; opens: Record<number, string>; first: Record<number, number> }> = {};
 try {
   numbers = JSON.parse(localStorage.getItem(NUMBERS) ?? '{}');
 } catch (err) {
   console.warn('[boost] temporadas guardadas', err);
 }
+// Junta com o que as outras abas guardaram, em vez de apagar.
+const keepNumbers = () => {
+  numbers = { ...JSON.parse(localStorage.getItem(NUMBERS) ?? '{}'), ...numbers };
+  localStorage.setItem(NUMBERS, JSON.stringify(numbers));
+};
 const asked = new Map<string, Promise<void>>();
 const once = (key: string, work: () => Promise<void>) => {
   if (!asked.has(key)) asked.set(key, work().catch((err) => {
@@ -449,21 +454,26 @@ async function numbering(episodes: any[]) {
     const id: string = m.series_id, old = numbers[id];
     if (old?.list[m.season_id] === undefined || Date.now() - old.at > 7 * 864e5) await once(id, async () => {
       const seasons = (await api(`/content/v2/cms/series/${id}/seasons?${LANG}`)).data;
-      const list: Record<string, number> = {}, opens: Record<number, string> = {};
+      const list: Record<string, number | null> = {}, opens: Record<number, string> = {};
       for (const x of arrange(seasons.map((d: any) => ({ title: d.title, count: d.number_of_episodes ?? 0 })), [m.series_title ?? '', m.series_slug_title ?? ''])) {
         const d = seasons[x.at];
         opens[x.n] ??= d.id;
         for (const season of [d.id, ...(d.versions ?? []).map((v: any) => v.guid)]) list[season] = x.n;
       }
       numbers[id] = { at: Date.now(), list, opens, first: {} };
-      localStorage.setItem(NUMBERS, JSON.stringify(numbers));
+      keepNumbers();
     });
     const saved = numbers[id], n = saved?.list[m.season_id] ?? 0;
+    // Temporada que o site não lista fica como null, para não ser perguntada de novo a cada visita.
+    if (saved && saved.list[m.season_id] === undefined) {
+      saved.list[m.season_id] = null;
+      keepNumbers();
+    }
     if (n > 1 && saved.first[n] === undefined) await once(`${id} ${n}`, async () => {
       const all = (await api(`/content/v2/cms/seasons/${saved.opens[n]}/episodes?${LANG}`)).data;
       // Resumo ("13.5") não abre temporada.
       saved.first[n] = all.find((e: any) => /^\d+$/.test(e.episode))?.episode_number ?? 1;
-      localStorage.setItem(NUMBERS, JSON.stringify(numbers));
+      keepNumbers();
     });
   }));
 }
@@ -472,7 +482,7 @@ const code = (m: any) => {
   if (m?.episode_number == null) return m?.episode ?? '';
   const two = (n: unknown) => String(n).padStart(2, '0');
   const saved = numbers[m.series_id], known = saved?.list[m.season_id];
-  const first = saved?.first[known!] ?? 1;
+  const first = saved?.first[known ?? 0] ?? 1;
   const episode = first > 1 && m.episode_number >= first ? m.episode_number - first + 1 : m.episode_number;
   if (known === -1) return '';
   if (known === 0) return `E${two(m.episode_number)}`;
