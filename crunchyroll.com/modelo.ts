@@ -197,6 +197,16 @@ setInterval(() => {
   video.currentTime = Math.min(skip.end, video.duration - 0.5);
 }, 250);
 
+/** Enter e espaço valem como clique, sem chegar aos atalhos do player. */
+function pressable(row: HTMLElement) {
+  row.onkeydown = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    row.click();
+  };
+}
+
 // As opções entram no menu de configurações do player, embaixo da reprodução automática, com as classes dela.
 setInterval(() => {
   const auto = document.querySelector<HTMLElement>('.player-container [role="menu"] [role="menuitemcheckbox"]:not(.cr-pula)');
@@ -209,14 +219,57 @@ setInterval(() => {
     row.setAttribute('aria-label', name);
     row.ariaChecked = String(flag(key));
     row.onclick = () => { flip(key); row.ariaChecked = String(flag(key)); };
-    row.onkeydown = (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault();
-      e.stopPropagation();
-      row.click();
-    };
+    pressable(row);
     return row;
   }));
+}, 200);
+
+// ---- velocidade acima de 1x ----
+// O menu do site vai só até 1x. As rápidas (16 é o teto do Chrome) entram embaixo e valem até recarregar a página.
+const RATES = [1.25, 1.5, 2, 3, 4, 8, 16];
+let speed = 0;
+
+setInterval(() => {
+  const video = pip?.video ?? inPage();
+  const label = document.querySelector<HTMLElement>('[data-testid="playback-speed-button"]');
+  // A taxa volta para 1 logo depois de escolhida, até a do menu do site, e ao trocar de episódio.
+  if (speed && video && video.playbackRate !== speed) video.playbackRate = speed;
+  const text = label && document.createTreeWalker(label, NodeFilter.SHOW_TEXT).nextNode() as Text | null;
+  if (speed && text && text.data !== `${speed}x`) text.data = `${speed}x`;
+
+  const site = [...document.querySelectorAll<HTMLElement>('.player-container [role="menuitemradio"]:not(.cr-vel)')].filter((r) => /^[\d.]+x$/.test(r.ariaLabel ?? ''));
+  const last = site.at(-1), menu = last?.parentElement;
+  if (!last || !menu || menu.querySelector('.cr-vel')) return;
+  let chosen = site.find((r) => r.ariaChecked === 'true')?.ariaLabel;
+  const paint = () => {
+    menu.classList.toggle('cr-rapido', speed > 1);
+    for (const row of menu.querySelectorAll<HTMLElement>('.cr-vel')) row.ariaChecked = String(row.ariaLabel === `${speed}x`);
+    for (const row of site) row.ariaChecked = String(speed <= 1 && row.ariaLabel === chosen);
+  };
+  for (const row of site) row.addEventListener('click', () => {
+    chosen = row.ariaLabel;
+    // Para o site a velocidade nunca passou de 1x: escolher 1x de novo não mudaria nada.
+    const rate = parseFloat(row.ariaLabel!);
+    speed = rate === 1 ? 0 : rate;
+    const now = pip?.video ?? inPage();
+    if (now) now.playbackRate = rate;
+    if (text) text.data = row.ariaLabel!;
+    paint();
+  });
+  const model = site.find((r) => r.ariaLabel !== chosen) ?? last;
+  last.after(...RATES.map((rate) => {
+    const row = el('div', { className: `${model.className} cr-vel`, tabIndex: 0 },
+      el('span', { className: model.querySelector('span')?.className ?? '', textContent: `${rate}x` }), el('i', {}));
+    row.setAttribute('role', 'menuitemradio');
+    row.ariaLabel = `${rate}x`;
+    row.onclick = () => {
+      speed = rate;
+      paint();
+    };
+    pressable(row);
+    return row;
+  }));
+  paint();
 }, 200);
 
 // ---- janela flutuante ao sair da aba ----
