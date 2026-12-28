@@ -498,10 +498,15 @@ const classOf = (node: Element, name: string) => [...node.classList].find((c) =>
 async function nextUp(id: string) {
   const next = (await api(`/content/v2/discover/up_next/${id}?${LANG}`))?.data?.[0]?.panel;
   if (next) return next;
+  const key = `cr-primeiro:${LOCALE}:${id}`, kept = JSON.parse(localStorage.getItem(key) ?? 'null');
+  if (kept && Date.now() - kept.at < 7 * 864e5) return kept.panel;
   const season = (await api(`/content/v2/cms/series/${id}/seasons?${LANG}`)).data[0];
   const first = (await api(`/content/v2/cms/seasons/${season.id}/episodes?${LANG}`)).data[0];
   const dub = first.versions?.find((v: any) => v.audio_locale === LOCALE)?.guid;
-  return { id: dub ?? first.id, slug_title: first.slug_title, episode_metadata: first };
+  const { series_id, series_title, season_id, season_title, season_number, episode_number, episode } = first;
+  const panel = { id: dub ?? first.id, slug_title: first.slug_title, episode_metadata: { series_id, series_title, season_id, season_title, season_number, episode_number, episode } };
+  localStorage.setItem(key, JSON.stringify({ at: Date.now(), panel }));
+  return panel;
 }
 
 async function slides(queue: Serie[]): Promise<Slide[]> {
@@ -633,14 +638,35 @@ function buildHero(native: HTMLElement, list: Slide[]) {
 }
 
 let heroBusy = false;
-setInterval(async () => {
+// O banner e as fileiras são conferidos a cada mudança da página: com a aba sem prioridade (jogo em tela cheia), o
+// navegador atrasa setInterval para 1 s. Os dados são pedidos assim que há acesso, antes de a página montar.
+let early: Promise<Slide[]> | undefined;
+let shown = '';
+const atHome = () => /^(?:\/[a-z]{2}(?:-[a-z0-9]{2,3})?)?\/(?:discover\/?)?$/.test(location.pathname);
+function fetchAhead() {
+  if (!token || !raw || !atHome()) return;
+  if (raw !== shown) {
+    shown = raw;
+    early = undefined;
+    const fresh = (series = load());
+    // As fileiras na tela ficam até as novas chegarem.
+    fresh.then((list) => {
+      const box = document.getElementById('cr-wf');
+      if (box && series === fresh) render(box, list);
+    }, () => {});
+  }
+  if (!series) (series = load()).catch(() => {});
+  if (account && !early && !heroBusy && !document.getElementById('cr-hero')) (early = series.then(slides)).catch(() => {});
+}
+
+async function placeHero() {
   const feed = document.querySelector('.erc-home .erc-feed');
   const native = feed?.querySelector<HTMLElement>(':scope > :not(#cr-hero) [class*="hero-carousel--"]');
   // O título só aparece quando o banner nativo terminou de carregar; antes disso o molde é um esqueleto.
   if (!feed || !native?.querySelector('h2') || !native.querySelector('[data-t="up-next-btn"]') || !token || !account || !raw || heroBusy || document.getElementById('cr-hero') || document.documentElement.classList.contains('cr-sem-hero')) return;
   heroBusy = true;
   try {
-    const list = await slides(await (series ??= load()));
+    const list = await (early ?? (series ??= load()).then(slides));
     if (!list.length) throw new Error('nada para mostrar');
     feed.prepend(el('div', { id: 'cr-hero' }, buildHero(native, list)));
   } catch (err) {
@@ -648,32 +674,39 @@ setInterval(async () => {
     document.documentElement.classList.add('cr-sem-hero');
     console.warn('[boost] banner', err);
   } finally {
+    early = undefined;
     heroBusy = false;
   }
-}, 300);
+}
 
 // O site troca de página sem recarregar, então a fileira é conferida de tempos em tempos.
-let shown = '';
-setInterval(async () => {
-  const feed = document.querySelector('.erc-home .dynamic-feed-wrapper');
-  if (!feed || !token || !raw) return;
-  if (raw !== shown) {
-    shown = raw;
-    series = undefined;
-    document.getElementById('cr-wf')?.remove();
-  }
-  if (document.getElementById('cr-wf')) return;
-  const box = el('section', { id: 'cr-wf' });
-  document.getElementById('cr-mais')?.remove();
-  feed.append(box, allRows());
+let placing = false;
+async function placeRows() {
+  if (placing || !token || !raw || document.getElementById('cr-wf') || !document.querySelector('.erc-home .dynamic-feed-wrapper')) return;
+  placing = true;
   try {
-    render(box, await (series ??= load()));
+    const list = await (series ??= load());
+    // A página pode ter trocado durante a espera.
+    const feed = document.querySelector('.erc-home .dynamic-feed-wrapper');
+    if (!feed || document.getElementById('cr-wf')) return;
+    const box = el('section', { id: 'cr-wf' });
+    render(box, list);
+    document.getElementById('cr-mais')?.remove();
+    feed.append(box, allRows());
   } catch (err) {
-    series = undefined;
     console.warn('[boost] Watchfolio', err);
-    setTimeout(() => box.remove(), 10_000);
+    await wait(5000);
+    series = early = undefined;
+  } finally {
+    placing = false;
   }
-}, 500);
+}
+const checkHome = () => {
+  fetchAhead();
+  placeHero();
+  placeRows();
+};
+setInterval(checkHome, 500);
 
 // ---- "quero ver" do Watchfolio, junto com a watchlist do site ----
 const MARCA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 2H6a1 1 0 0 0-1 1v17.056a1 1 0 0 0 1.581.814l4.838-3.455a1 1 0 0 1 1.162 0l4.838 3.455A1 1 0 0 0 19 20.056V3a1 1 0 0 0-1-1z"/></svg>';
@@ -1060,6 +1093,7 @@ function dress() {
 // Antes da próxima pintura, para nenhum cartão aparecer cru; no player, com folga, para não pesar no vídeo.
 let dressing = false;
 new MutationObserver(() => {
+  checkHome();
   if (dressing) return;
   dressing = true;
   const run = () => ((dressing = false), dress());
