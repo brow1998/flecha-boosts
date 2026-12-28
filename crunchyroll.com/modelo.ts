@@ -871,6 +871,8 @@ async function withSeasons(trigger: HTMLElement, use: (options: HTMLElement[]) =
   if (choosing) return;
   choosing = true;
   try {
+    // Espera o clique da pessoa terminar: se o menu abrir durante ele, o site o trata como clique fora e fecha.
+    await wait(0);
     const menu = trigger.parentElement!;
     const find = () => [...menu.querySelectorAll<HTMLElement>('[role="option"]')];
     if (!find().length) trigger.click();
@@ -911,9 +913,12 @@ function seasonTabs() {
     const titles = options.map((o) => o.querySelector('[class*="extended-option__text--"]')?.textContent ?? o.textContent ?? '');
     const seasons = arrange(options.map((o, i) => ({ title: titles[i], count: Number(o.querySelector('[class*="extended-option__description--"]')?.textContent?.match(/\d+/)?.[0] ?? 99) })), names);
     const list = el('ul', {}, ...seasons.map((season, place) => {
-      const tab = el('button', { type: 'button', title: titles[season.at], onclick: () => {
+      const tab = el('button', { type: 'button', title: titles[season.at], onclick: async () => {
+        // O menu ainda pode estar em uso, por outro clique ou pela montagem das abas.
+        while (choosing) await wait(30);
         withSeasons(trigger, (fresh) => {
-          fresh[season.at]?.click();
+          if (!fresh[season.at]) return;
+          fresh[season.at].click();
           for (const other of list.querySelectorAll('button')) other.ariaCurrent = other === tab ? 'true' : null;
         });
         tab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
