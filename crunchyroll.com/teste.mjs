@@ -3,9 +3,9 @@ import assert from 'node:assert';
 import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 const src = readFileSync(new URL('./modelo.ts', import.meta.url), 'utf8');
 const tmp = new URL('./.teste-tmp.ts', import.meta.url);
-writeFileSync(tmp, 'type Cue = any;\nexport ' + src.slice(src.indexOf('function parseAss'), src.indexOf('async function loadCues')) + '\nexport ' + src.slice(src.indexOf('const plain ='), src.indexOf('const samePick')) + '\nexport ' + src.slice(src.indexOf('const samePick'), src.indexOf('async function findFresh')).replaceAll('Fresh', 'any') + '\nconst PT = true, LANG = "", api = (url) => globalThis.pagina(url), localStorage = { getItem: () => null, setItem(_, v) { globalThis.guardado = JSON.parse(v); } };\n' + src.slice(src.indexOf('type Season ='), src.indexOf('const LANG =')).replace('const code =', 'export const code =').replace('function arrange', 'export function arrange').replace('async function numbering', 'export async function numbering'));
+writeFileSync(tmp, 'type Cue = any;\nexport ' + src.slice(src.indexOf('function parseAss'), src.indexOf('async function loadCues')) + '\ntype Skip = any;\nconst SKIPS = ["intro", "credits", "recap"];\nexport ' + src.slice(src.indexOf('function readSkips'), src.indexOf('/** O trecho ligado')) + '\nexport ' + src.slice(src.indexOf('function dueSkip'), src.indexOf('setInterval', src.indexOf('function dueSkip'))) + '\nexport ' + src.slice(src.indexOf('const plain ='), src.indexOf('const samePick')) + '\nexport ' + src.slice(src.indexOf('const samePick'), src.indexOf('async function findFresh')).replaceAll('Fresh', 'any') + '\nconst PT = true, LANG = "", api = (url) => globalThis.pagina(url), localStorage = { getItem: () => null, setItem(_, v) { globalThis.guardado = JSON.parse(v); } };\n' + src.slice(src.indexOf('type Season ='), src.indexOf('const LANG =')).replace('const code =', 'export const code =').replace('function arrange', 'export function arrange').replace('async function numbering', 'export async function numbering'));
 try {
-  const { parseAss, samePick, code, arrange, numbering } = await import(tmp);
+  const { readSkips, dueSkip, parseAss, samePick, code, arrange, numbering } = await import(tmp);
   const d = (style, text) => `Dialogue: 0,0:01:07.38,0:01:12.17,${style},FERN,0,0,0,,${text}`;
   assert.deepEqual(parseAss(d('Default', '{\\i1}Oi, Stark,\\Ntudo bem?')), [{ start: 67.38, end: 72.17, text: 'Oi, Stark,\ntudo bem?', top: false }]);
   assert.equal(parseAss(d('Signs', 'Placa')).length, 0);
@@ -47,5 +47,14 @@ try {
   assert.equal(code({ season_title: '2ª Temporada', season_number: 4, episode_number: 1 }), 'S02E01');
   assert.equal(code({ season_title: 'KILL BLUE', season_number: 1, episode_number: 2 }), 'S01E02');
   assert.equal(code({ season_title: 'Especiais', season_number: 1, episode_number: null, episode: 'OVA' }), 'OVA');
+  const trechos = readSkips({ intro: { start: 94, end: 174 }, credits: { start: 1082, end: 1173 }, recap: { start: null, end: 9 }, mediaId: 'X' });
+  assert.deepEqual(trechos.map((s) => s.kind), ['intro', 'credits']);
+  assert.equal(readSkips({ recap: { start: 0, end: 60 } })[0].end, 60);
+  const ligado = (kind) => kind === 'intro';
+  assert.equal(dueSkip(trechos, 100, ligado).end, 174);
+  assert.equal(dueSkip(trechos, 93, ligado), undefined);
+  assert.equal(dueSkip(trechos, 1100, ligado), undefined);
+  trechos[0].done = true;
+  assert.equal(dueSkip(trechos, 100, ligado), undefined);
   console.log('ok');
 } finally { rmSync(tmp); }

@@ -95,6 +95,8 @@ async function loadCues(version: string, guid: string, rest: string): Promise<Cu
 
 /** Falas de cada vídeo que o player pode abrir; vazio quando a opção não pede legenda. */
 const cuesByVideo = new Map<string, Promise<Cue[]>>();
+/** Qual episódio (id da versão, dublada ou não) cada vídeo é, para pedir os trechos de pular. */
+const guidByVideo = new Map<string, string>();
 let cues: Cue[] = [];
 let opened = '';
 
@@ -106,6 +108,8 @@ XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, method: string, 
     opened = video;
     cues = [];
     cuesByVideo.get(video)!.then((list) => opened === video && (cues = list), (err) => console.warn('[boost] legenda', err));
+    skips = [];
+    loadSkips(guidByVideo.get(video)!).then((list) => opened === video && (skips = list), (err) => console.warn('[boost] pular', err));
   }
   return (openRequest as any).call(this, method, url, ...rest);
 } as typeof openRequest;
@@ -121,7 +125,7 @@ window.fetch = async function (input: RequestInfo | URL, init?: RequestInit) {
     const play = await res.clone().json();
     const original = play.versions?.find((v: any) => v.original);
     const none = Promise.resolve<Cue[]>([]);
-    for (const u of [play.url, ...Object.values<any>(play.hardSubs ?? {}).map((h) => h.url)]) if (u) cuesByVideo.set(u, none);
+    for (const u of [play.url, ...Object.values<any>(play.hardSubs ?? {}).map((h) => h.url)]) if (u) { cuesByVideo.set(u, none); guidByVideo.set(u, match[2]); }
     const wanted = play.hardSubs?.[LOCALE]?.url;
     if (wanted && original && original.audio_locale !== play.audioLocale) cuesByVideo.set(wanted, loadCues(match[1], original.guid, match[3]));
   } catch (err) {
@@ -159,6 +163,61 @@ setInterval(() => {
   box.dataset.key = key;
   box.replaceChildren(...now.map((c) => el('p', { textContent: c.text, className: c.top ? 'topo' : '' })));
 }, 100);
+
+// ---- pular abertura, encerramento e recap ----
+type Skip = { kind: 'intro' | 'credits' | 'recap'; start: number; end: number; done?: boolean };
+const SKIPS = ['intro', 'credits', 'recap'] as const;
+let skips: Skip[] = [];
+
+/** Os trechos que a própria Crunchyroll marca; episódio sem marcação responde 403. */
+async function loadSkips(guid: string): Promise<Skip[]> {
+  const res = await nativeFetch(`https://static.crunchyroll.com/skip-events/production/${guid}.json`);
+  return res.ok ? readSkips(await res.json()) : [];
+}
+
+function readSkips(events: any): Skip[] {
+  return SKIPS.flatMap((kind) => {
+    const start = Number(events[kind]?.start ?? NaN), end = Number(events[kind]?.end ?? NaN);
+    return end > start ? [{ kind, start, end }] : [];
+  });
+}
+
+/** O trecho ligado em que o vídeo está. Cada um pula uma vez: quem volta para ver a abertura, vê. */
+function dueSkip(list: Skip[], at: number, on: (kind: Skip['kind']) => boolean) {
+  return list.find((s) => !s.done && on(s.kind) && s.start <= at && at < s.end - 1);
+}
+
+setInterval(() => {
+  const video = pip?.video ?? inPage();
+  if (!video || video.paused || video.seeking || !video.duration) return;
+  const skip = dueSkip(skips, video.currentTime, (kind) => flag(`cr-pula-${kind}`));
+  if (!skip) return;
+  skip.done = true;
+  // Encerramento que vai até o fim: deixa o vídeo terminar sozinho, que é o que chama o próximo episódio.
+  video.currentTime = Math.min(skip.end, video.duration - 0.5);
+}, 250);
+
+// As opções entram no menu de configurações do player, embaixo da reprodução automática, com as classes dela.
+setInterval(() => {
+  const auto = document.querySelector<HTMLElement>('.player-container [role="menu"] [role="menuitemcheckbox"]:not(.cr-pula)');
+  if (!auto || auto.parentElement!.querySelector('.cr-pula')) return;
+  auto.after(...SKIPS.map((kind) => {
+    const key = `cr-pula-${kind}`, name = T.skip[kind];
+    const row = el('div', { className: `${auto.className} cr-pula`, tabIndex: 0 },
+      el('span', { className: auto.querySelector('span')?.className ?? '', textContent: name }), el('i', {}));
+    row.setAttribute('role', 'menuitemcheckbox');
+    row.setAttribute('aria-label', name);
+    row.ariaChecked = String(flag(key));
+    row.onclick = () => { flip(key); row.ariaChecked = String(flag(key)); };
+    row.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      e.stopPropagation();
+      row.click();
+    };
+    return row;
+  }));
+}, 200);
 
 // ---- janela flutuante ao sair da aba ----
 // O player proíbe o PiP comum (disablePictureInPicture), e nele a legenda desenhada ficaria para trás.
@@ -304,8 +363,8 @@ const BASE = location.pathname.match(/^\/[a-z]{2}(?:-[a-z0-9]{2,3})?(?=\/|$)/)?.
 // O idioma da página manda; sem ele no endereço, vale o do navegador.
 const PT = (BASE.slice(1) || navigator.language).startsWith('pt');
 const T = PT
-  ? { dub: 'Para você ver, dublados', sub: 'Para você ver, legendados', short: 'Mais curtos primeiro', long: 'Mais longos primeiro', all: 'Mostrar todas as fileiras', less: 'Mostrar só as minhas', prev: 'Anteriores', next: 'Próximos', isDub: 'Dublado', added: 'Tirar da watchlist', noMatch: 'Não achei este título no Watchfolio', noAccess: 'O Watchfolio ainda não liberou esta ação para a sua conta', saiu: 'Saiu do quero ver', nao_estava: 'Não estava no quero ver', nao_mexi: 'Não mexi: você já começou ou viu', failed: 'O Watchfolio não respondeu. Tente de novo.', nextEp: 'Próximo episódio', watching: 'Você está assistindo', back: 'Voltar para a aba', pause: 'Pausar ou continuar', close: 'Fechar', now: 'Continue assistindo', then: 'O próximo para você', resume: 'Continuar', start: 'Assistir', left: (m: number) => `faltam ${m} min`, isSub: 'Legendado', shows: (n: number) => `${n} para ver`, eps: (n: number) => `${n} ${n === 1 ? 'episódio' : 'episódios'}` }
-  : { dub: 'Up Next for You, Dubbed', sub: 'Up Next for You, Subtitled', short: 'Shortest first', long: 'Longest first', all: 'Show all rows', less: 'Show only mine', prev: 'Previous', next: 'Next', isDub: 'Dubbed', added: 'Remove from Watchlist', noMatch: 'This title wasn’t found on Watchfolio', noAccess: 'Watchfolio hasn’t allowed this for your account yet', saiu: 'Removed from your list', nao_estava: 'It wasn’t on your list', nao_mexi: 'Left as it is: you already started or watched it', failed: 'Watchfolio didn’t answer. Try again.', nextEp: 'Next episode', watching: 'You’re watching', back: 'Back to tab', pause: 'Pause or play', close: 'Close', now: 'Continue watching', then: 'Up next for you', resume: 'Continue Watching', start: 'Start Watching', left: (m: number) => `${m}m left`, isSub: 'Subtitled', shows: (n: number) => `${n} to watch`, eps: (n: number) => `${n} ${n === 1 ? 'episode' : 'episodes'}` };
+  ? { dub: 'Para você ver, dublados', sub: 'Para você ver, legendados', short: 'Mais curtos primeiro', long: 'Mais longos primeiro', all: 'Mostrar todas as fileiras', less: 'Mostrar só as minhas', prev: 'Anteriores', next: 'Próximos', skip: { intro: 'Pular abertura', credits: 'Pular encerramento', recap: 'Pular recap' }, isDub: 'Dublado', added: 'Tirar da watchlist', noMatch: 'Não achei este título no Watchfolio', noAccess: 'O Watchfolio ainda não liberou esta ação para a sua conta', saiu: 'Saiu do quero ver', nao_estava: 'Não estava no quero ver', nao_mexi: 'Não mexi: você já começou ou viu', failed: 'O Watchfolio não respondeu. Tente de novo.', nextEp: 'Próximo episódio', watching: 'Você está assistindo', back: 'Voltar para a aba', pause: 'Pausar ou continuar', close: 'Fechar', now: 'Continue assistindo', then: 'O próximo para você', resume: 'Continuar', start: 'Assistir', left: (m: number) => `faltam ${m} min`, isSub: 'Legendado', shows: (n: number) => `${n} para ver`, eps: (n: number) => `${n} ${n === 1 ? 'episódio' : 'episódios'}` }
+  : { dub: 'Up Next for You, Dubbed', sub: 'Up Next for You, Subtitled', short: 'Shortest first', long: 'Longest first', all: 'Show all rows', less: 'Show only mine', prev: 'Previous', next: 'Next', skip: { intro: 'Skip Intro', credits: 'Skip Credits', recap: 'Skip Recap' }, isDub: 'Dubbed', added: 'Remove from Watchlist', noMatch: 'This title wasn’t found on Watchfolio', noAccess: 'Watchfolio hasn’t allowed this for your account yet', saiu: 'Removed from your list', nao_estava: 'It wasn’t on your list', nao_mexi: 'Left as it is: you already started or watched it', failed: 'Watchfolio didn’t answer. Try again.', nextEp: 'Next episode', watching: 'You’re watching', back: 'Back to tab', pause: 'Pause or play', close: 'Close', now: 'Continue watching', then: 'Up next for you', resume: 'Continue Watching', start: 'Start Watching', left: (m: number) => `${m}m left`, isSub: 'Subtitled', shows: (n: number) => `${n} to watch`, eps: (n: number) => `${n} ${n === 1 ? 'episode' : 'episodes'}` };
 
 const flag = (key: string) => localStorage.getItem(key) === '1';
 const flip = (key: string) => localStorage.setItem(key, flag(key) ? '0' : '1');

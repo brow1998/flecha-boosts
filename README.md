@@ -24,6 +24,7 @@ O que o Boost faz, além da faixa do Watchfolio na home:
 - As temporadas contam em sequência, sem filmes, OVAs e versões repetidas no meio, e os episódios recomeçam em cada uma (`arrange` e `numbering`, em `modelo.ts`). O número do site fica em cinza na lista.
 - O botão de watchlist do site também põe e tira do "quero ver" do Watchfolio.
 - Todo cartão segue o mesmo desenho. Os de vídeo da home mostram a arte do anime e, com o mouse em cima, a cena e o nome do episódio.
+- Nas configurações do player, três opções: pular abertura, encerramento e recap, com os trechos que a própria Crunchyroll marca. Cada trecho pula uma vez; voltando a ele, toca.
 - Player com controles próprios, cartão do próximo episódio, tela de pausa e PiP com legenda (`pip.ps1`).
 
 Ao testar o botão, lembre que o clique grava de verdade: trocar `window.fetch` não bloqueia, porque o script usa o original.
