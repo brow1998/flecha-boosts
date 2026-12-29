@@ -329,7 +329,7 @@ try {
       main, video { position: absolute; inset: 0; width: 100%; height: 100%; }
       video { object-fit: contain; }
       nav { position: absolute; inset: 0; opacity: 0; transition: opacity .15s; background: linear-gradient(#0009, #0000 35%); }
-      body:hover nav, nav:focus-within { opacity: 1; }
+      .mexeu nav, nav:has(:focus-visible) { opacity: 1; }
       button { position: absolute; top: 8px; width: 36px; height: 36px; padding: 6px; border: 0; border-radius: 50%; background: #0008; cursor: pointer; }
       button:hover { background: #ff640a; }
       button:focus-visible { outline: 2px solid #fff; }
@@ -343,6 +343,18 @@ try {
       button(T.pause, 'pausa', 'M6 5h4v14H6zM14 5h4v14h-4z', toggle),
       button(T.close, 'fecha', 'M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z', () => { pip!.video.pause(); win.close(); }),
       el('div', { className: 'canto', onpointerdown: () => shell('estica') })));
+    // Sem :hover nem :focus-within: o Windows arrasta e estica a janela sem avisar que o mouse saiu, e o clique deixa o foco no botão.
+    let some = 0;
+    const esconde = () => win.document.body.classList.remove('mexeu');
+    const mostra = () => {
+      win.document.body.classList.add('mexeu');
+      win.clearTimeout(some);
+      some = win.setTimeout(esconde, 2500);
+    };
+    // O Chromium também manda movimentos parados, por conta própria.
+    win.addEventListener('pointermove', (e) => (e.movementX || e.movementY) && mostra());
+    win.addEventListener('pointerdown', mostra);
+    win.document.documentElement.addEventListener('pointerleave', esconde);
     // Só arrasta depois de mexer um pouco, para o clique continuar clique.
     let from: PointerEvent | undefined;
     win.addEventListener('pointerdown', (e) => (from = (e.target as Element).closest('button, .canto') ? undefined : e));
