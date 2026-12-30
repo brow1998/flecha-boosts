@@ -26,7 +26,7 @@ O que o Boost faz, além da faixa do Watchfolio na home:
 - Todo cartão segue o mesmo desenho. Os de vídeo da home mostram a arte do anime e, com o mouse em cima, a cena e o nome do episódio.
 - Nas configurações do player, três opções: pular abertura, encerramento e recap, com os trechos que a própria Crunchyroll marca. Cada trecho pula uma vez; voltando a ele, toca.
 - No menu de velocidade, 1.25x a 16x, que o site não oferece. Vale até recarregar a página.
-- Player com controles próprios, cartão do próximo episódio, tela de pausa e PiP com legenda (`pip.ps1`).
+- Player com controles próprios, cartão do próximo episódio, lista de episódios da temporada (cena, sinopse, duração e quantos faltam), tela de pausa e PiP com legenda (`pip.ps1`).
 
 Ao testar o botão, lembre que o clique grava de verdade: trocar `window.fetch` não bloqueia, porque o script usa o original.
 

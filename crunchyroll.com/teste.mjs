@@ -3,9 +3,9 @@ import assert from 'node:assert';
 import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 const src = readFileSync(new URL('./modelo.ts', import.meta.url), 'utf8');
 const tmp = new URL('./.teste-tmp.ts', import.meta.url);
-writeFileSync(tmp, 'type Cue = any;\nexport ' + src.slice(src.indexOf('function parseAss'), src.indexOf('async function loadCues')) + '\ntype Skip = any;\nconst SKIPS = ["intro", "credits", "recap"];\nexport ' + src.slice(src.indexOf('function readSkips'), src.indexOf('/** O trecho ligado')) + '\nexport ' + src.slice(src.indexOf('function dueSkip'), src.indexOf('setInterval', src.indexOf('function dueSkip'))) + '\nexport ' + src.slice(src.indexOf('const plain ='), src.indexOf('const samePick')) + '\nexport ' + src.slice(src.indexOf('const samePick'), src.indexOf('async function findFresh')).replaceAll('Fresh', 'any') + '\nconst PT = true, LANG = "", api = (url) => globalThis.pagina(url), localStorage = { getItem: () => null, setItem(_, v) { globalThis.guardado = JSON.parse(v); } };\n' + src.slice(src.indexOf('type Season ='), src.indexOf('const LANG =')).replace('const code =', 'export const code =').replace('function arrange', 'export function arrange').replace('async function numbering', 'export async function numbering'));
+writeFileSync(tmp, 'type Cue = any;\nexport ' + src.slice(src.indexOf('function parseAss'), src.indexOf('async function loadCues')) + '\ntype Skip = any;\nconst SKIPS = ["intro", "credits", "recap"];\nexport ' + src.slice(src.indexOf('function readSkips'), src.indexOf('/** O trecho ligado')) + '\nexport ' + src.slice(src.indexOf('function dueSkip'), src.indexOf('setInterval', src.indexOf('function dueSkip'))) + '\nexport ' + src.slice(src.indexOf('const plain ='), src.indexOf('const samePick')) + '\nexport ' + src.slice(src.indexOf('const samePick'), src.indexOf('async function findFresh')).replaceAll('Fresh', 'any') + '\nconst PT = true, LANG = "", api = (url) => globalThis.pagina(url), localStorage = { getItem: () => null, setItem(_, v) { globalThis.guardado = JSON.parse(v); } };\n' + src.slice(src.indexOf('type Season ='), src.indexOf('const LANG =')).replace('const code =', 'export const code =').replace('function arrange', 'export function arrange').replace('async function numbering', 'export async function numbering') + '\nexport ' + src.slice(src.indexOf('function locate'), src.indexOf('type Listed =')));
 try {
-  const { readSkips, dueSkip, parseAss, samePick, code, arrange, numbering } = await import(tmp);
+  const { readSkips, dueSkip, parseAss, samePick, code, arrange, numbering, locate } = await import(tmp);
   const d = (style, text) => `Dialogue: 0,0:01:07.38,0:01:12.17,${style},FERN,0,0,0,,${text}`;
   assert.deepEqual(parseAss(d('Default', '{\\i1}Oi, Stark,\\Ntudo bem?')), [{ start: 67.38, end: 72.17, text: 'Oi, Stark,\ntudo bem?', top: false }]);
   assert.equal(parseAss(d('Signs', 'Placa')).length, 0);
@@ -56,5 +56,11 @@ try {
   assert.equal(dueSkip(trechos, 1100, ligado), undefined);
   trechos[0].done = true;
   assert.equal(dueSkip(trechos, 100, ligado), undefined);
+  // A lista vem dublada; quem vê legendado continua legendado, e o episódio sem essa versão usa a que há.
+  const versoes = (...v) => v.map(([audio_locale, guid]) => ({ audio_locale, guid }));
+  const temporada = [{ id: 'P1', versions: versoes(['pt-BR', 'P1'], ['ja-JP', 'J1']) }, { id: 'P2', versions: versoes(['pt-BR', 'P2'], ['ja-JP', 'J2']) }, { id: 'P3' }];
+  assert.deepEqual(locate(temporada, 'J2', 'ja-JP'), { at: 1, ids: ['J1', 'J2', 'P3'] });
+  assert.deepEqual(locate(temporada, 'P1', 'pt-BR'), { at: 0, ids: ['P1', 'P2', 'P3'] });
+  assert.equal(locate(temporada, 'X', 'pt-BR').at, -1);
   console.log('ok');
 } finally { rmSync(tmp); }

@@ -428,8 +428,8 @@ const BASE = location.pathname.match(/^\/[a-z]{2}(?:-[a-z0-9]{2,3})?(?=\/|$)/)?.
 // O idioma da página manda; sem ele no endereço, vale o do navegador.
 const PT = (BASE.slice(1) || navigator.language).startsWith('pt');
 const T = PT
-  ? { dub: 'Para você ver, dublados', sub: 'Para você ver, legendados', short: 'Mais curtos primeiro', long: 'Mais longos primeiro', all: 'Mostrar todas as fileiras', less: 'Mostrar só as minhas', prev: 'Anteriores', next: 'Próximos', skip: { intro: 'Pular abertura', credits: 'Pular encerramento', recap: 'Pular recap' }, isDub: 'Dublado', added: 'Tirar da watchlist', noMatch: 'Não achei este título no Watchfolio', noAccess: 'O Watchfolio ainda não liberou esta ação para a sua conta', saiu: 'Saiu do quero ver', nao_estava: 'Não estava no quero ver', nao_mexi: 'Não mexi: você já começou ou viu', failed: 'O Watchfolio não respondeu. Tente de novo.', nextEp: 'Próximo episódio', watching: 'Você está assistindo', back: 'Voltar para a aba', pause: 'Pausar ou continuar', close: 'Fechar', now: 'Continue assistindo', then: 'O próximo para você', resume: 'Continuar', start: 'Assistir', left: (m: number) => `faltam ${m} min`, isSub: 'Legendado', shows: (n: number) => `${n} para ver`, eps: (n: number) => `${n} ${n === 1 ? 'episódio' : 'episódios'}` }
-  : { dub: 'Up Next for You, Dubbed', sub: 'Up Next for You, Subtitled', short: 'Shortest first', long: 'Longest first', all: 'Show all rows', less: 'Show only mine', prev: 'Previous', next: 'Next', skip: { intro: 'Skip Intro', credits: 'Skip Credits', recap: 'Skip Recap' }, isDub: 'Dubbed', added: 'Remove from Watchlist', noMatch: 'This title wasn’t found on Watchfolio', noAccess: 'Watchfolio hasn’t allowed this for your account yet', saiu: 'Removed from your list', nao_estava: 'It wasn’t on your list', nao_mexi: 'Left as it is: you already started or watched it', failed: 'Watchfolio didn’t answer. Try again.', nextEp: 'Next episode', watching: 'You’re watching', back: 'Back to tab', pause: 'Pause or play', close: 'Close', now: 'Continue watching', then: 'Up next for you', resume: 'Continue Watching', start: 'Start Watching', left: (m: number) => `${m}m left`, isSub: 'Subtitled', shows: (n: number) => `${n} to watch`, eps: (n: number) => `${n} ${n === 1 ? 'episode' : 'episodes'}` };
+  ? { dub: 'Para você ver, dublados', sub: 'Para você ver, legendados', short: 'Mais curtos primeiro', long: 'Mais longos primeiro', all: 'Mostrar todas as fileiras', less: 'Mostrar só as minhas', prev: 'Anteriores', next: 'Próximos', skip: { intro: 'Pular abertura', credits: 'Pular encerramento', recap: 'Pular recap' }, isDub: 'Dublado', added: 'Tirar da watchlist', noMatch: 'Não achei este título no Watchfolio', noAccess: 'O Watchfolio ainda não liberou esta ação para a sua conta', saiu: 'Saiu do quero ver', nao_estava: 'Não estava no quero ver', nao_mexi: 'Não mexi: você já começou ou viu', failed: 'O Watchfolio não respondeu. Tente de novo.', nextEp: 'Próximo episódio', playing: 'Assistindo agora', remain: (n: number) => (n ? `${n === 1 ? 'falta' : 'faltam'} ${n} nesta temporada` : 'último da temporada'), watching: 'Você está assistindo', back: 'Voltar para a aba', pause: 'Pausar ou continuar', close: 'Fechar', now: 'Continue assistindo', then: 'O próximo para você', resume: 'Continuar', start: 'Assistir', left: (m: number) => `faltam ${m} min`, isSub: 'Legendado', shows: (n: number) => `${n} para ver`, eps: (n: number) => `${n} ${n === 1 ? 'episódio' : 'episódios'}` }
+  : { dub: 'Up Next for You, Dubbed', sub: 'Up Next for You, Subtitled', short: 'Shortest first', long: 'Longest first', all: 'Show all rows', less: 'Show only mine', prev: 'Previous', next: 'Next', skip: { intro: 'Skip Intro', credits: 'Skip Credits', recap: 'Skip Recap' }, isDub: 'Dubbed', added: 'Remove from Watchlist', noMatch: 'This title wasn’t found on Watchfolio', noAccess: 'Watchfolio hasn’t allowed this for your account yet', saiu: 'Removed from your list', nao_estava: 'It wasn’t on your list', nao_mexi: 'Left as it is: you already started or watched it', failed: 'Watchfolio didn’t answer. Try again.', nextEp: 'Next episode', playing: 'Now playing', remain: (n: number) => (n ? `${n} left this season` : 'last of the season'), watching: 'You’re watching', back: 'Back to tab', pause: 'Pause or play', close: 'Close', now: 'Continue watching', then: 'Up next for you', resume: 'Continue Watching', start: 'Start Watching', left: (m: number) => `${m}m left`, isSub: 'Subtitled', shows: (n: number) => `${n} to watch`, eps: (n: number) => `${n} ${n === 1 ? 'episode' : 'episodes'}` };
 
 const flag = (key: string) => localStorage.getItem(key) === '1';
 const flip = (key: string) => localStorage.setItem(key, flag(key) ? '0' : '1');
@@ -892,6 +892,7 @@ setInterval(() => {
   if (!box) slot.append((box = el('div', { id: 'cr-titulo' })));
   if (box.textContent !== show + name) box.replaceChildren(...(link ? [el('a', { href: link.href, textContent: show })] : []), name);
   nextCard();
+  episodesButton();
   pauseCard(show, name);
 }, 500);
 
@@ -904,7 +905,7 @@ for (const type of ['mousemove', 'pointerdown', 'keydown']) addEventListener(typ
 // Pausado e com o mouse parado por 3 segundos: mostra série, episódio e resumo, como a Netflix.
 function pauseCard(show: string, name: string) {
   const video = inPage();
-  if (!video?.paused || video.ended || !video.currentTime || document.querySelector('.player-container [role="menu"]')) moved = Date.now();
+  if (!video?.paused || video.ended || !video.currentTime || document.querySelector('.player-container [role="menu"], #cr-lista')) moved = Date.now();
   let box = document.getElementById('cr-pausa');
   if (!box) document.querySelector('.player-container')?.append((box = el('div', { id: 'cr-pausa' })));
   const about = document.querySelector('.erc-watch-episode [data-t="expandable-section"] p')?.textContent ?? '';
@@ -947,9 +948,103 @@ function nextCard() {
   button.after(box);
 }
 
-// Links das fileiras e do banner trocam de página sem recarregar, como os do site: o roteador dele ouve o popstate.
+// ---- episódios da temporada no player ----
+/** Onde o episódio aberto está na lista, e o id de cada um no mesmo áudio: a lista traz só uma das versões. */
+function locate(all: any[], id: string, audio: string) {
+  return {
+    at: all.findIndex((e) => e.id === id || e.versions?.some((v: any) => v.guid === id)),
+    ids: all.map((e): string => e.versions?.find((v: any) => v.audio_locale === audio)?.guid ?? e.id),
+  };
+}
+
+type Listed = { href: string; title: string; about: string; image: string; minutes: number };
+const seasonInfo = new Map<string, { at: number; eps: Listed[] } | undefined>();
+async function loadSeason(id: string) {
+  seasonInfo.set(id, undefined);
+  try {
+    const m = (await api(`/content/v2/cms/objects/${id}?${LANG}`)).data[0]?.episode_metadata;
+    // Filme não tem temporada.
+    if (!m) return;
+    const all: any[] = (await api(`/content/v2/cms/seasons/${m.season_id}/episodes?${LANG}`)).data;
+    await numbering([m, ...all]);
+    const { at, ids } = locate(all, id, m.audio_locale);
+    if (at < 0 || all.length < 2) return;
+    seasonInfo.set(id, { at, eps: all.map((e, i) => {
+      const sizes: { source: string; width: number }[] = e.images?.thumbnail?.[0] ?? [];
+      return { href: `${BASE}/watch/${ids[i]}/${e.slug_title}`, title: [code(e), e.title].filter(Boolean).join(' · '), about: e.description ?? '', image: (sizes.find((s) => s.width >= 320) ?? sizes.at(-1))?.source ?? '', minutes: Math.round((e.duration_ms ?? 0) / 60000) };
+    }) });
+  } catch (err) {
+    console.warn('[boost] episódios', err);
+    setTimeout(() => seasonInfo.delete(id), 10_000);
+  }
+}
+
+function closeList() {
+  const panel = document.getElementById('cr-lista'), button = document.querySelector<HTMLElement>('#cr-eps button');
+  if (!panel) return;
+  const inside = panel.contains(document.activeElement);
+  panel.remove();
+  button?.setAttribute('aria-expanded', 'false');
+  if (inside) button?.focus({ preventScroll: true });
+}
+
+function openList(id: string, { at, eps }: { at: number; eps: Listed[] }) {
+  const list = el('ul', {}, ...eps.map((ep, i) => {
+    const link = el('a', { href: ep.href, onclick: (e) => {
+      if (i === at) e.preventDefault();
+      if (!e.ctrlKey && !e.metaKey && !e.shiftKey) closeList();
+    } },
+      el('img', { src: ep.image, alt: '', loading: 'lazy' }),
+      el('div', {}, el('b', { textContent: ep.title }), el('small', { textContent: [i === at && T.playing, ep.minutes && `${ep.minutes} min`].filter(Boolean).join(' · ') }), el('p', { textContent: ep.about })));
+    if (i === at) link.ariaCurrent = 'true';
+    return el('li', {}, link);
+  }));
+  const panel = el('section', { id: 'cr-lista' }, el('header', {}, el('h2', { textContent: EPISODES }), el('span', { textContent: T.remain(eps.length - 1 - at) })), list);
+  panel.dataset.id = id;
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', EPISODES);
+  // Setas e espaço rolam a lista, em vez de mexer no vídeo.
+  panel.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') closeList();
+  };
+  document.querySelector('.player-container')?.append(panel);
+  document.querySelector('#cr-eps button')?.setAttribute('aria-expanded', 'true');
+  const current = list.querySelector<HTMLElement>('[aria-current]')!;
+  current.focus({ preventScroll: true });
+  // O atual no topo: embaixo dele ficam os próximos.
+  list.scrollTop = current.offsetTop - list.offsetTop;
+}
+addEventListener('pointerdown', (e) => {
+  if (!(e.target as Element).closest?.('#cr-lista, #cr-eps')) closeList();
+}, true);
+
+function episodesButton() {
+  const id = location.pathname.match(WATCH)?.[1] ?? '';
+  if (id && !seasonInfo.has(id) && token) loadSeason(id);
+  const old = document.getElementById('cr-eps'), info = seasonInfo.get(id);
+  if (document.getElementById('cr-lista')?.dataset.id !== id) closeList();
+  if (old && old.dataset.id !== id) old.remove();
+  const track = document.querySelector<HTMLElement>('[data-testid="track-selection-button"]');
+  const next = [...document.querySelector('[data-testid="bottom-right-controls-stack"]')?.children ?? []].find((c) => c.contains(track));
+  if (!info || !track || !next || document.getElementById('cr-eps')) return;
+  const label = `${EPISODES} · ${T.remain(info.eps.length - 1 - info.at)}`;
+  const button = el('button', { type: 'button', className: track.className, title: label, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"></svg>', onclick: (e) => {
+    // O player dá play ou pausa com qualquer clique que chega nele.
+    e.stopPropagation();
+    if (document.getElementById('cr-lista')) closeList();
+    else openList(id, info);
+  } });
+  button.setAttribute('aria-label', label);
+  button.setAttribute('aria-expanded', 'false');
+  const box = el('div', { id: 'cr-eps' }, button);
+  box.dataset.id = id;
+  next.before(box);
+}
+
+// Links das fileiras, do banner e da lista de episódios trocam de página sem recarregar, como os do site: o roteador dele ouve o popstate.
 document.addEventListener('click', (e) => {
-  const link = (e.target as Element).closest<HTMLAnchorElement>(':is(#cr-hero, #cr-wf, #cr-titulo) a[href]');
+  const link = (e.target as Element).closest<HTMLAnchorElement>(':is(#cr-hero, #cr-wf, #cr-titulo, #cr-lista) a[href]');
   if (!link || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   history.pushState({ usr: null, key: Math.random().toString(36).slice(2, 10), idx: (history.state?.idx ?? 0) + 1 }, '', link.href);
