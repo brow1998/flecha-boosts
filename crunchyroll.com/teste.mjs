@@ -3,9 +3,9 @@ import assert from 'node:assert';
 import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 const src = readFileSync(new URL('./modelo.ts', import.meta.url), 'utf8');
 const tmp = new URL('./.teste-tmp.ts', import.meta.url);
-writeFileSync(tmp, 'type Cue = any;\nexport ' + src.slice(src.indexOf('function parseAss'), src.indexOf('async function loadCues')) + '\ntype Skip = any;\nconst SKIPS = ["intro", "credits", "recap"];\nexport ' + src.slice(src.indexOf('function readSkips'), src.indexOf('/** O trecho ligado')) + '\nexport ' + src.slice(src.indexOf('function dueSkip'), src.indexOf('setInterval', src.indexOf('function dueSkip'))) + '\nexport ' + src.slice(src.indexOf('const plain ='), src.indexOf('const samePick')) + '\nexport ' + src.slice(src.indexOf('const samePick'), src.indexOf('async function findFresh')).replaceAll('Fresh', 'any') + '\nconst PT = true, LANG = "", api = (url) => globalThis.pagina(url), localStorage = { getItem: () => null, setItem(_, v) { globalThis.guardado = JSON.parse(v); } };\n' + src.slice(src.indexOf('type Season ='), src.indexOf('const LANG =')).replace('const code =', 'export const code =').replace('function arrange', 'export function arrange').replace('async function numbering', 'export async function numbering') + '\nexport ' + src.slice(src.indexOf('function locate'), src.indexOf('type Listed =')));
+writeFileSync(tmp, 'type Cue = any;\nexport ' + src.slice(src.indexOf('function parseAss'), src.indexOf('async function loadCues')) + '\ntype Skip = any;\nconst SKIPS = ["intro", "credits", "recap"];\nexport ' + src.slice(src.indexOf('function readSkips'), src.indexOf('/** O trecho ligado')) + '\nexport ' + src.slice(src.indexOf('function dueSkip'), src.indexOf('setInterval', src.indexOf('function dueSkip'))) + '\nconst PT = true, LANG = "", api = (url) => globalThis.pagina(url), localStorage = { getItem: () => null, setItem(_, v) { globalThis.guardado = JSON.parse(v); } };\n' + src.slice(src.indexOf('const plain ='), src.indexOf('const LANG =')).replace('const code =', 'export const code =').replace('function arrange', 'export function arrange').replace('async function numbering', 'export async function numbering') + '\nexport ' + src.slice(src.indexOf('function locate'), src.indexOf('type Listed =')));
 try {
-  const { readSkips, dueSkip, parseAss, samePick, code, arrange, numbering, locate } = await import(tmp);
+  const { readSkips, dueSkip, parseAss, code, arrange, numbering, locate } = await import(tmp);
   const d = (style, text) => `Dialogue: 0,0:01:07.38,0:01:12.17,${style},FERN,0,0,0,,${text}`;
   assert.deepEqual(parseAss(d('Default', '{\\i1}Oi, Stark,\\Ntudo bem?')), [{ start: 67.38, end: 72.17, text: 'Oi, Stark,\ntudo bem?', top: false }]);
   assert.equal(parseAss(d('Signs', 'Placa')).length, 0);
@@ -40,9 +40,6 @@ try {
   assert.deepEqual(abas('Blue Exorcist', ['Blue Exorcist', 25], ['(Leg) Blue Exorcist: Kyoto Saga', 12]), ['Temporada 1', 'Temporada 2 / Kyoto Saga']);
   assert.deepEqual(abas('Solo Leveling', ['Solo Leveling (Korean Version)', 13], ['Solo Leveling Season 2 -Arise from the Shadow- (Korean Version)', 13]), ['Temporada 1', 'Temporada 2 / Arise from the Shadow']);
   assert.deepEqual(abas('Naruto Shippuden', ['Part 1', 32], ['Part 2', 4]), ['Parte 1 / 1–32', 'Parte 2 / 33–36']);
-  const achados = [{ id: 'A', title: 'Dororo (Clássico)', year: 1969 }, { id: 'B', title: 'DORORO!', year: 2019 }];
-  assert.equal(samePick({ title: 'Dororo', year: 2019 }, achados), 'B');
-  assert.equal(samePick({ title: 'Dororo', year: 1997 }, achados), '');
   assert.equal(code({ season_title: 'JUJUTSU KAISEN Season 3', season_number: 5, episode_number: 48 }), 'S03E48');
   assert.equal(code({ season_title: '2ª Temporada', season_number: 4, episode_number: 1 }), 'S02E01');
   assert.equal(code({ season_title: 'KILL BLUE', season_number: 1, episode_number: 2 }), 'S01E02');

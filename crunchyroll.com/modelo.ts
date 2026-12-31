@@ -1,44 +1,4 @@
-// Boost da Crunchyroll: legenda completa no áudio dublado e fileira do Watchfolio na home.
-
-// Capas e "quero ver" vêm do Watchfolio. A última resposta fica guardada, então as capas aparecem na hora
-// e continuam se ele não responder. A chave só abre esta rota; instalar.py a põe aqui, do arquivo `chave`.
-const WATCHFOLIO = 'https://usewatchfolio.com/api/boost/crunchyroll';
-const KEY = '__CHAVE__';
-const netFetch = window.fetch;
-const ask = async (body: object) => {
-  const res = await netFetch.call(window, WATCHFOLIO, { method: 'POST', credentials: 'omit', headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error(`Watchfolio ${res.status}`);
-  return res.text();
-};
-type Fresh = { id: number; title: string; year: number; poster: string | null; want: boolean };
-type Library = { ver: string[]; capas: Record<string, string>; novos: Fresh[] };
-const STORE = 'cr-watchfolio';
-let raw = localStorage.getItem(STORE) ?? '';
-const library = (): Library => (raw ? JSON.parse(raw) : { ver: [], capas: {}, novos: [] });
-
-const covers = (styleId: string, pairs: [string, string][]) => {
-  document.getElementById(styleId)?.remove();
-  // Id e arquivo entram num CSS: só passa o que tem cara de id e de arquivo.
-  document.head.append(Object.assign(document.createElement('style'), { id: styleId, textContent: pairs
-    .filter(([id, file]) => /^G[0-9A-Z]+$/.test(id) && /^[\w-]+\.\w+$/.test(file))
-    .map(([id, file]) => `a[href*="/series/${id}/"] img[src*="2x3"], #cr-wf a[href*="/series/${id}/"] img { content: url("https://image.tmdb.org/t/p/w500/${file}") !important; }`).join('\n') }));
-};
-
-async function sync() {
-  try {
-    const text = await ask({ acao: 'biblioteca' });
-    const next: Library = JSON.parse(text);
-    if (text === raw || !next.ver || !next.capas || !next.novos) return;
-    raw = text;
-    localStorage.setItem(STORE, raw);
-    covers('cr-capas', Object.entries(next.capas));
-  } catch (err) {
-    console.warn('[boost] Watchfolio', err);
-  }
-}
-covers('cr-capas', Object.entries(library().capas));
-sync();
-setInterval(sync, 5 * 60_000);
+// Boost da Crunchyroll: legenda completa no áudio dublado, player e páginas com outro desenho.
 
 const nativeFetch = window.fetch;
 let token = '';
@@ -65,7 +25,11 @@ const api = async (path: string, init: RequestInit = {}) => {
 // O player web não lê o arquivo de legenda: cada opção do menu é um vídeo com ela já queimada
 // (hardSubs), e o do dublado só tem as placas. As falas vêm da versão original e são desenhadas aqui.
 // shortcut: supõe o mesmo corte de vídeo nas duas versões, ajustar o tempo se alguma série divergir.
-const LOCALE = 'pt-BR';
+// Em /pt-br/... todo link leva o idioma junto; sem ele, o site volta para o inglês.
+const BASE = location.pathname.match(/^\/[a-z]{2}(?:-[a-z0-9]{2,3})?(?=\/|$)/)?.[0] ?? '';
+// O idioma da página manda; sem ele no endereço, vale o do navegador.
+const PT = (BASE.slice(1) || navigator.language).startsWith('pt');
+const LOCALE = PT ? 'pt-BR' : 'en-US';
 const PLAY = /\/playback\/(v\d+)\/([A-Z0-9]+)\/([^?]*\/play)/;
 
 type Cue = { start: number; end: number; text: string; top: boolean };
@@ -143,6 +107,8 @@ const LEG_CSS = `
 #cr-leg p.topo { order: -1; margin: calc(max(0px, (100cqh - 56.25cqw) / 2) + 4.2cqh) 0 auto; }
 `;
 const inPage = () => document.querySelector<HTMLVideoElement>('.bitmovinplayer-container video');
+/** Liga o servidor local (servidor.py) que tira a moldura da janela flutuante no Windows. Sem ele, fica a moldura do navegador. */
+let windowHelper = false;
 let pip: { win: Window; video: HTMLVideoElement } | undefined;
 
 setInterval(() => {
@@ -313,7 +279,7 @@ try {
       await video.requestPictureInPicture();
       return;
     }
-    // A barra e a moldura são do navegador: o servidor.py as recorta pelo Windows, e por isso também arrasta e redimensiona.
+    // A barra e a moldura são do navegador: com windowHelper, um servidor local as recorta pelo Windows, e por isso também arrasta e redimensiona.
     const win: Window = await (window as any).documentPictureInPicture.requestWindow({ width: 480, height: 270, disallowReturnToOpener: true });
     const toggle = () => (pip!.video.paused ? pip!.video.play() : pip!.video.pause());
     const button = (label: string, name: string, path: string, onclick: () => void) => {
@@ -322,7 +288,7 @@ try {
       b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
       return b;
     };
-    const shell = (acao: string) => nativeFetch('http://127.0.0.1:7461/janela', { method: 'POST', body: JSON.stringify({ acao, l: Math.round(win.innerWidth * win.devicePixelRatio), a: Math.round(win.innerHeight * win.devicePixelRatio) }) }).catch((err) => console.warn('[boost] janela', err));
+    const shell = (acao: string) => windowHelper && nativeFetch('http://127.0.0.1:7461/janela', { method: 'POST', body: JSON.stringify({ acao, l: Math.round(win.innerWidth * win.devicePixelRatio), a: Math.round(win.innerHeight * win.devicePixelRatio) }) }).catch((err) => console.warn('[boost] janela', err));
     shell('limpa');
     win.document.head.append(el('style', { textContent: `
       body { margin: 0; background: #000; overflow: hidden; }
@@ -377,59 +343,9 @@ try {
   // Navegador sem esta ação: segue sem janela flutuante.
 }
 
-// ---- fileira do Watchfolio ----
-type Serie = { id: string; title: string; slug: string; eps: number; dub: boolean; img: string };
-let series: Promise<Serie[]> | undefined;
-
-
-// Título que entrou no Watchfolio e ainda não está em pares.txt: procura na Crunchyroll pelo nome.
-const plain = (text: string) => text.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-const samePick = (fresh: Fresh, found: { id: string; title: string; year: number }[]) =>
-  found.find((f) => plain(f.title) === plain(fresh.title) && Math.abs(f.year - fresh.year) <= 1)?.id ?? '';
-
-async function findFresh(fresh: Fresh) {
-  const key = `cr-par:${fresh.title}:${fresh.year}`;
-  const [id, at] = (localStorage.getItem(key) ?? '').split('|');
-  if (id || Date.now() - Number(at ?? 0) < 7 * 864e5) return id;
-  const pages = await Promise.all(['en-US', 'pt-BR'].map((locale) => api(`/content/v2/discover/search?q=${encodeURIComponent(fresh.title)}&n=10&type=series&locale=${locale}`)));
-  const found = pages.flatMap((p) => p.data).flatMap((d: any) => d.items ?? []).map((i: any) => ({ id: i.id, title: i.title, year: i.series_metadata?.series_launch_year ?? 0 }));
-  const pick = samePick(fresh, found);
-  localStorage.setItem(key, `${pick}|${Date.now()}`);
-  return pick;
-}
-
-async function freshIds(list: Fresh[]) {
-  const pairs = await Promise.all(list.map(async (f) => ({ ...f, id: await findFresh(f).catch(() => '') })));
-  const hits = pairs.filter((p) => p.id);
-  covers('cr-capas-novas', hits.flatMap((p): [string, string][] => (p.poster ? [[p.id, p.poster]] : [])));
-  return hits.filter((p) => p.want).map((p) => p.id);
-}
-
-async function load(): Promise<Serie[]> {
-  const { ver, novos } = library();
-  const ids = [...new Set([...ver, ...await freshIds(novos)])];
-  const parts = [];
-  for (let i = 0; i < ids.length; i += 50) parts.push(api(`/content/v2/cms/objects/${ids.slice(i, i + 50).join(',')}?locale=${PT ? 'pt-BR' : 'en-US'}`));
-  return (await Promise.all(parts))
-    .flatMap((p) => p.data)
-    .map((s) => ({
-      id: s.id,
-      title: s.title,
-      slug: s.slug_title,
-      eps: s.series_metadata?.episode_count ?? 0,
-      dub: !!s.series_metadata?.audio_locales?.includes('pt-BR'),
-      img: s.images?.poster_tall?.[0]?.find((x: any) => x.width >= 300)?.source ?? '',
-    }))
-    .filter((s) => s.eps > 0);
-}
-
-// Em /pt-br/... todo link leva o idioma junto; sem ele, o site volta para o inglês.
-const BASE = location.pathname.match(/^\/[a-z]{2}(?:-[a-z0-9]{2,3})?(?=\/|$)/)?.[0] ?? '';
-// O idioma da página manda; sem ele no endereço, vale o do navegador.
-const PT = (BASE.slice(1) || navigator.language).startsWith('pt');
 const T = PT
-  ? { dub: 'Para você ver, dublados', sub: 'Para você ver, legendados', short: 'Mais curtos primeiro', long: 'Mais longos primeiro', all: 'Mostrar todas as fileiras', less: 'Mostrar só as minhas', prev: 'Anteriores', next: 'Próximos', skip: { intro: 'Pular abertura', credits: 'Pular encerramento', recap: 'Pular recap' }, isDub: 'Dublado', added: 'Tirar da watchlist', noMatch: 'Não achei este título no Watchfolio', noAccess: 'O Watchfolio ainda não liberou esta ação para a sua conta', saiu: 'Saiu do quero ver', nao_estava: 'Não estava no quero ver', nao_mexi: 'Não mexi: você já começou ou viu', failed: 'O Watchfolio não respondeu. Tente de novo.', nextEp: 'Próximo episódio', playing: 'Assistindo agora', remain: (n: number) => (n ? `${n === 1 ? 'falta' : 'faltam'} ${n} nesta temporada` : 'último da temporada'), watching: 'Você está assistindo', back: 'Voltar para a aba', pause: 'Pausar ou continuar', close: 'Fechar', now: 'Continue assistindo', then: 'O próximo para você', resume: 'Continuar', start: 'Assistir', left: (m: number) => `faltam ${m} min`, isSub: 'Legendado', shows: (n: number) => `${n} para ver`, eps: (n: number) => `${n} ${n === 1 ? 'episódio' : 'episódios'}` }
-  : { dub: 'Up Next for You, Dubbed', sub: 'Up Next for You, Subtitled', short: 'Shortest first', long: 'Longest first', all: 'Show all rows', less: 'Show only mine', prev: 'Previous', next: 'Next', skip: { intro: 'Skip Intro', credits: 'Skip Credits', recap: 'Skip Recap' }, isDub: 'Dubbed', added: 'Remove from Watchlist', noMatch: 'This title wasn’t found on Watchfolio', noAccess: 'Watchfolio hasn’t allowed this for your account yet', saiu: 'Removed from your list', nao_estava: 'It wasn’t on your list', nao_mexi: 'Left as it is: you already started or watched it', failed: 'Watchfolio didn’t answer. Try again.', nextEp: 'Next episode', playing: 'Now playing', remain: (n: number) => (n ? `${n} left this season` : 'last of the season'), watching: 'You’re watching', back: 'Back to tab', pause: 'Pause or play', close: 'Close', now: 'Continue watching', then: 'Up next for you', resume: 'Continue Watching', start: 'Start Watching', left: (m: number) => `${m}m left`, isSub: 'Subtitled', shows: (n: number) => `${n} to watch`, eps: (n: number) => `${n} ${n === 1 ? 'episode' : 'episodes'}` };
+  ? { all: 'Mostrar todas as fileiras', less: 'Mostrar só as minhas', prev: 'Anteriores', next: 'Próximos', skip: { intro: 'Pular abertura', credits: 'Pular encerramento', recap: 'Pular recap' }, isDub: 'Dublado', nextEp: 'Próximo episódio', playing: 'Assistindo agora', remain: (n: number) => (n ? `${n === 1 ? 'falta' : 'faltam'} ${n} nesta temporada` : 'último da temporada'), watching: 'Você está assistindo', back: 'Voltar para a aba', pause: 'Pausar ou continuar', close: 'Fechar', now: 'Continue assistindo', then: 'O próximo para você', resume: 'Continuar', start: 'Assistir', left: (m: number) => `faltam ${m} min`, isSub: 'Legendado', eps: (n: number) => `${n} ${n === 1 ? 'episódio' : 'episódios'}` }
+  : { all: 'Show all rows', less: 'Show only mine', prev: 'Previous', next: 'Next', skip: { intro: 'Skip Intro', credits: 'Skip Credits', recap: 'Skip Recap' }, isDub: 'Dubbed', nextEp: 'Next episode', playing: 'Now playing', remain: (n: number) => (n ? `${n} left this season` : 'last of the season'), watching: 'You’re watching', back: 'Back to tab', pause: 'Pause or play', close: 'Close', now: 'Continue watching', then: 'Up next for you', resume: 'Continue Watching', start: 'Start Watching', left: (m: number) => `${m}m left`, isSub: 'Subtitled', eps: (n: number) => `${n} ${n === 1 ? 'episode' : 'episodes'}` };
 
 const flag = (key: string) => localStorage.getItem(key) === '1';
 const flip = (key: string) => localStorage.setItem(key, flag(key) ? '0' : '1');
@@ -446,48 +362,6 @@ function arrow(label: string, side: 'esq' | 'dir', list: HTMLElement) {
   return button;
 }
 
-function mark(id: string) {
-  const button = el('button', { type: 'button', className: 'cr-marca', title: T.added, innerHTML: MARCA, onclick: () => ((button.disabled = true), want(id, false).finally(() => (button.disabled = false))) });
-  button.setAttribute('aria-label', T.added);
-  return button;
-}
-
-function row(title: string, list: Serie[], box: HTMLElement, all: Serie[]) {
-  const key = 'cr-longos';
-  const way = flag(key) ? -1 : 1;
-  const shown = [...list].sort((a, b) => way * (a.eps - b.eps) || a.title.localeCompare(b.title));
-  const cards = el('ul', {}, ...shown.map((s) =>
-    el('li', { className: 'cr-item' }, el('a', { href: `${BASE}/series/${s.id}/${s.slug}` },
-      el('span', { className: 'cr-capa' }, el('img', { src: s.img, alt: '', loading: 'lazy' })),
-      el('b', { textContent: s.title }),
-      el('span', { className: 'cr-meta', textContent: `${T.eps(s.eps)} · ${s.dub ? T.isDub : T.isSub}` })), mark(s.id))));
-  const prev = arrow(T.prev, 'esq', cards);
-  const next = arrow(T.next, 'dir', cards);
-  const edges = () => {
-    prev.hidden = cards.scrollLeft < 8;
-    next.hidden = cards.scrollLeft > cards.scrollWidth - cards.clientWidth - 8;
-  };
-  cards.addEventListener('scroll', edges, { passive: true });
-  prev.hidden = true;
-  return el('section', {},
-    el('header', {},
-      el('h2', { textContent: title }),
-      el('button', { type: 'button', textContent: flag(key) ? T.short : T.long, onclick: (e) => {
-        const index = [...box.children].indexOf((e.currentTarget as Element).closest('section')!);
-        flip(key);
-        render(box, all);
-        box.children[index]?.querySelector<HTMLElement>('header button')?.focus({ preventScroll: true });
-      } })),
-    el('p', { textContent: T.shows(shown.length) }),
-    el('div', { className: 'cr-trilho' }, cards, prev, next));
-}
-
-function render(box: HTMLElement, list: Serie[]) {
-  const dub = list.filter((s) => s.dub);
-  const sub = list.filter((s) => !s.dub);
-  box.replaceChildren(...(dub.length ? [row(T.dub, dub, box, list)] : []), ...(sub.length ? [row(T.sub, sub, box, list)] : []));
-}
-
 function allRows() {
   const sync = () => {
     document.documentElement.classList.toggle('cr-tudo', flag('cr-tudo'));
@@ -500,11 +374,13 @@ function allRows() {
 
 // ---- banner ----
 // Cópia do banner nativo (mesmas classes, então mesmo visual), com o que você está vendo e o próximo da fila.
+type Serie = { id: string; title: string; slug: string; eps: number; dub: boolean; img: string };
 type Slide = { series: any; label: string; meta: string; cta: string; href: string; watched?: number; left?: string };
 
 // ---- ordem das temporadas ----
 // O site mistura filmes, OVAs e versões repetidas entre as temporadas, e a contagem dele pula com elas (a 3ª de Jujutsu
-// Kaisen vem como 5). Aqui elas contam em sequência, como no Watchfolio, e o resto vai para o fim.
+// Kaisen vem como 5). Aqui elas contam em sequência, e o resto vai para o fim.
+const plain = (text: string) => text.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 type Season = { at: number; main: boolean; n: number; top: string; sub: string };
 const SEASON = PT ? 'Temporada' : 'Season', PART = PT ? 'Parte' : 'Part';
 const KIND = PT ? { film: 'Filme', ova: 'OVA', copy: 'Outra versão', other: 'Especial' } : { film: 'Movie', ova: 'OVA', copy: 'Other version', other: 'Special' };
@@ -614,7 +490,7 @@ const code = (m: any) => {
   return `S${two(known ?? named?.[1] ?? named?.[2] ?? m.season_number ?? 1)}E${two(episode)}`;
 };
 
-const LANG = `locale=${PT ? 'pt-BR' : 'en-US'}&preferred_audio_language=pt-BR&preferred_captionlanguage=pt-BR`;
+const LANG = `locale=${LOCALE}&preferred_audio_language=${LOCALE}&preferred_captionlanguage=${LOCALE}`;
 const part = (root: ParentNode, name: string) => root.querySelector<HTMLElement>(`[class*="${name}--"]`)!;
 const classOf = (node: Element, name: string) => [...node.classList].find((c) => c.includes(name))!;
 
@@ -643,6 +519,7 @@ async function slides(queue: Serie[]): Promise<Slide[]> {
   const now = [...watching].slice(0, 3);
   const then = queue.filter((s) => s.dub && !watching.has(s.id)).sort((a, b) => a.eps - b.eps || a.title.localeCompare(b.title)).slice(0, 3);
   const ids = [...now.map(([id]) => id), ...then.map((s) => s.id)];
+  if (!ids.length) return [];
   const [found, ...firsts] = await Promise.all([
     api(`/content/v2/cms/objects/${ids.join(',')}?${LANG}`),
     ...then.map((s) => nextUp(s.id).catch(() => undefined)),
@@ -765,32 +642,28 @@ let heroBusy = false;
 // O banner e as fileiras são conferidos a cada mudança da página: com a aba sem prioridade (jogo em tela cheia), o
 // navegador atrasa setInterval para 1 s. Os dados são pedidos assim que há acesso, antes de a página montar.
 let early: Promise<Slide[]> | undefined;
-let shown = '';
 const atHome = () => /^(?:\/[a-z]{2}(?:-[a-z0-9]{2,3})?)?\/(?:discover\/?)?$/.test(location.pathname);
+/** De onde sai "o próximo para você" do banner. Uma extensão pode trocar; undefined segura o banner até haver dados. */
+let queue = (): Promise<Serie[]> | undefined => Promise.resolve([]);
 function fetchAhead() {
-  if (!token || !raw || !atHome()) return;
-  if (raw !== shown) {
-    shown = raw;
-    early = undefined;
-    const fresh = (series = load());
-    // As fileiras na tela ficam até as novas chegarem.
-    fresh.then((list) => {
-      const box = document.getElementById('cr-wf');
-      if (box && series === fresh) render(box, list);
-    }, () => {});
-  }
-  if (!series) (series = load()).catch(() => {});
-  if (account && !early && !heroBusy && !document.getElementById('cr-hero')) (early = series.then(slides)).catch(() => {});
+  if (!token || !account || !atHome() || early || heroBusy || document.getElementById('cr-hero')) return;
+  early = queue()?.then(slides);
+  early?.catch(() => {});
 }
 
+let anonymous: ReturnType<typeof setTimeout> | undefined;
 async function placeHero() {
   const feed = document.querySelector('.erc-home .erc-feed');
   const native = feed?.querySelector<HTMLElement>(':scope > :not(#cr-hero) [class*="hero-carousel--"]');
   // O título só aparece quando o banner nativo terminou de carregar; antes disso o molde é um esqueleto.
-  if (!feed || !native?.querySelector('h2') || !native.querySelector('[data-t="up-next-btn"]') || !token || !account || !raw || heroBusy || document.getElementById('cr-hero') || document.documentElement.classList.contains('cr-sem-hero')) return;
+  if (!feed || !native?.querySelector('h2') || !native.querySelector('[data-t="up-next-btn"]') || heroBusy || document.getElementById('cr-hero') || document.documentElement.classList.contains('cr-sem-hero')) return;
+  // Sem login não há histórico: volta o banner original.
+  if (!account) return void (anonymous ??= setTimeout(() => account || document.documentElement.classList.add('cr-sem-hero'), 4000));
+  const ready = token && (early ?? queue()?.then(slides));
+  if (!ready) return;
   heroBusy = true;
   try {
-    const list = await (early ?? (series ??= load()).then(slides));
+    const list = await ready;
     if (!list.length) throw new Error('nada para mostrar');
     feed.prepend(el('div', { id: 'cr-hero' }, buildHero(native, list)));
   } catch (err) {
@@ -803,77 +676,15 @@ async function placeHero() {
   }
 }
 
-// O site troca de página sem recarregar, então a fileira é conferida de tempos em tempos.
-let placing = false;
-async function placeRows() {
-  if (placing || !token || !raw || document.getElementById('cr-wf') || !document.querySelector('.erc-home .dynamic-feed-wrapper')) return;
-  placing = true;
-  try {
-    const list = await (series ??= load());
-    // A página pode ter trocado durante a espera.
-    const feed = document.querySelector('.erc-home .dynamic-feed-wrapper');
-    if (!feed || document.getElementById('cr-wf')) return;
-    const box = el('section', { id: 'cr-wf' });
-    render(box, list);
-    document.getElementById('cr-mais')?.remove();
-    feed.append(box, allRows());
-  } catch (err) {
-    console.warn('[boost] Watchfolio', err);
-    await wait(5000);
-    series = early = undefined;
-  } finally {
-    placing = false;
-  }
+// Com login, a home mostra só o que é da pessoa; o botão no fim traz as outras fileiras.
+function placeMore() {
+  const feed = document.querySelector('.erc-home .dynamic-feed-wrapper');
+  if (feed && account && !document.getElementById('cr-mais')) feed.append(allRows());
 }
-const checkHome = () => {
-  fetchAhead();
-  placeHero();
-  placeRows();
-};
+// O site troca de página sem recarregar, então a home é conferida de tempos em tempos.
+const homeSteps: (() => void)[] = [fetchAhead, placeHero, placeMore];
+const checkHome = () => homeSteps.forEach((step) => step());
 setInterval(checkHome, 500);
-
-// ---- "quero ver" do Watchfolio, junto com a watchlist do site ----
-const MARCA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 2H6a1 1 0 0 0-1 1v17.056a1 1 0 0 0 1.581.814l4.838-3.455a1 1 0 0 1 1.162 0l4.838 3.455A1 1 0 0 0 19 20.056V3a1 1 0 0 0-1-1z"/></svg>';
-const wanted = new Map<string, boolean>();
-
-const freshOf = (id: string, novos: Fresh[]) => novos.find((f) => localStorage.getItem(`cr-par:${f.title}:${f.year}`)?.startsWith(`${id}|`));
-
-/** true: em "quero ver"; false: fora do Watchfolio; undefined: já começou ou viu, e o botão não mexe nisso. */
-function wants(id: string): boolean | undefined {
-  if (wanted.has(id)) return wanted.get(id);
-  const { ver, capas, novos } = library();
-  if (ver.includes(id)) return true;
-  const fresh = freshOf(id, novos);
-  return fresh ? fresh.want || undefined : id in capas ? undefined : false;
-}
-
-function notice(text: string) {
-  document.getElementById('cr-aviso')?.remove();
-  const box = el('div', { id: 'cr-aviso', textContent: text });
-  box.setAttribute('role', 'status');
-  document.body.append(box);
-  setTimeout(() => box.remove(), 4000);
-}
-
-async function want(id: string, valor: boolean) {
-  if (wants(id) !== !valor) return;
-  try {
-    const pages = await Promise.all(['en-US', 'pt-BR'].map((locale) => api(`/content/v2/cms/objects/${id}?locale=${locale}`)));
-    const found = pages.map((p) => p.data[0]);
-    const answer = JSON.parse(await ask({ acao: 'quero_ver', cr: id, valor, nomes: found.map((f) => f.title.slice(0, 200)), ano: found[0].series_metadata?.series_launch_year, par: freshOf(id, library().novos)?.id }));
-    if (answer.erro) return notice(answer.erro === 'nao_achei' ? T.noMatch : answer.erro === 'sem_permissao' ? T.noAccess : T.failed);
-    if (answer.desfecho === 'nao_mexi') wanted.delete(id);
-    else wanted.set(id, valor);
-    if (!valor) notice(T[answer.desfecho as 'saiu']);
-    await sync();
-    // O clique já disse qual página é esta série: guarda, para não procurar por nome.
-    const fresh = library().novos.find((f) => f.id === answer.id);
-    if (fresh) localStorage.setItem(`cr-par:${fresh.title}:${fresh.year}`, `${id}|${Date.now()}`);
-  } catch (err) {
-    console.warn('[boost] quero ver', err);
-    notice(T.failed);
-  }
-}
 
 // O nome do episódio no meio dos controles do player, num espaço que o site deixa vazio.
 setInterval(() => {
@@ -921,7 +732,7 @@ const nextInfo = new Map<string, Next | undefined>();
 async function loadNext(id: string) {
   nextInfo.set(id, undefined);
   try {
-    const ep = (await api(`/content/v2/cms/objects/${id}?locale=${PT ? 'pt-BR' : 'en-US'}`)).data[0];
+    const ep = (await api(`/content/v2/cms/objects/${id}?locale=${LOCALE}`)).data[0];
     await numbering([ep.episode_metadata]);
     const sizes: { source: string; width: number }[] = ep.images?.thumbnail?.[0] ?? [];
     nextInfo.set(id, { title: [ep.episode_metadata && code(ep.episode_metadata), ep.title].filter(Boolean).join(' · '), about: ep.description ?? '', image: (sizes.find((i) => i.width >= 400) ?? sizes.at(-1))?.source ?? '' });
@@ -1044,7 +855,7 @@ function episodesButton() {
 
 // Links das fileiras, do banner e da lista de episódios trocam de página sem recarregar, como os do site: o roteador dele ouve o popstate.
 document.addEventListener('click', (e) => {
-  const link = (e.target as Element).closest<HTMLAnchorElement>(':is(#cr-hero, #cr-wf, #cr-titulo, #cr-lista) a[href]');
+  const link = (e.target as Element).closest<HTMLAnchorElement>(':is(#cr-hero, #cr-fila, #cr-titulo, #cr-lista) a[href]');
   if (!link || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   history.pushState({ usr: null, key: Math.random().toString(36).slice(2, 10), idx: (history.state?.idx ?? 0) + 1 }, '', link.href);
@@ -1052,15 +863,8 @@ document.addEventListener('click', (e) => {
   scrollTo(0, 0);
 });
 
-// O botão de watchlist do site também põe e tira do "quero ver" do Watchfolio.
 document.addEventListener('click', (e) => {
   const target = e.target as Element;
-  const site = target.closest('[data-t="add-to-watchlist-btn"], [data-t="remove-from-watchlist-btn"]');
-  if (site) {
-    const card = site.closest('[data-t$="-card"], [data-t$="-card "], [class*="browse-card--"]');
-    const id = (card ? card.querySelector<HTMLAnchorElement>('a[href*="/series/"]')?.href : location.href)?.match(/\/series\/(G[0-9A-Z]+)/)?.[1];
-    if (id) want(id, site.matches('[data-t="add-to-watchlist-btn"]'));
-  }
   // O nome da série só era link no cartão que aparecia por cima.
   const name = target.closest('[class*="playable-card__show-title--"]');
   if (name) name.closest('[class*="playable-card--"]')?.parentElement?.querySelector<HTMLElement>('[data-t="series-title"]')?.click();

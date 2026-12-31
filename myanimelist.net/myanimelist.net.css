@@ -565,21 +565,4 @@ body:not(.ownlist) {
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 }
 
-/* "Want to watch" on Watchfolio */
-body:not(.ownlist) {
-  .wf-want { appearance: none !important; display: flex !important; align-items: center !important; justify-content: center !important; gap: 8px !important; border: 0 !important; border-radius: 99px !important; background: var(--m-raise) !important; color: var(--m-text) !important; font: 600 13px/1.4 var(--m-font) !important; cursor: pointer !important; }
-  .wf-want:hover { background: var(--m-hover) !important; }
-  .wf-want:focus-visible { outline: 2px solid var(--m-accent) !important; outline-offset: 2px !important; }
-  .wf-want:disabled { opacity: .5 !important; cursor: progress !important; }
-  .wf-want svg { flex: none !important; overflow: visible !important; }
-  .wf-want[aria-pressed="true"] { color: var(--m-accent) !important; }
-  .wf-want[aria-pressed="true"] .wf-body { fill: currentColor !important; }
-  .leftside > .wf-want { width: 100% !important; margin: 10px 0 0 !important; padding: 10px 16px !important; }
-  .ranking-list .wf-want { grid-area: 1 / 1 / 2 / 3 !important; place-self: start end !important; position: relative !important; margin: 8px !important; }
-  .seasonal-anime .image .wf-want { position: absolute !important; top: 8px !important; right: 8px !important; }
-  :is(.seasonal-anime .image, .ranking-list) .wf-want { z-index: 2 !important; width: 36px !important; height: 36px !important; padding: 0 !important; background: oklch(0.17 0.012 270 / 0.85) !important; opacity: 0 !important; transition: opacity .15s !important; }
-  :is(.seasonal-anime .image, .ranking-list) .wf-want span { display: none !important; }
-  :is(.seasonal-anime, .ranking-list):hover .wf-want, :is(.seasonal-anime, .ranking-list) .wf-want:is(:focus-visible, [aria-pressed="true"]) { opacity: 1 !important; }
-  #wf-notice { position: fixed !important; left: 50% !important; bottom: 32px !important; transform: translateX(-50%) !important; z-index: 9999 !important; max-width: min(90vw, 560px) !important; padding: 12px 20px !important; border-radius: 12px !important; background: var(--m-hover) !important; color: var(--m-text) !important; font: 600 14px/1.4 var(--m-font) !important; box-shadow: 0 4px 16px #0008 !important; }
-}
 @keyframes m-appear { from { opacity: 0; } }

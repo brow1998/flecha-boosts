@@ -7,9 +7,8 @@ crunchyroll.com/pares.txt
 crunchyroll.com/pares-auto.json
 crunchyroll.com/mal-auto.json
 crunchyroll.com/mal-ids.json
-# Gerados por crunchyroll.com/monta.py.
-crunchyroll.com/crunchyroll.com.css
-crunchyroll.com/crunchyroll.com.ts
+# Público mais a extensão particular, gerado por monta.py.
+montado/
 .teste-tmp.ts
 # Código do Flecha, não deste projeto.
 backup-flecha/

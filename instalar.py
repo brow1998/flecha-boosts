@@ -1,9 +1,10 @@
-"""Grava no Flecha o Boost de um domínio. Uso: python3 instalar.py crunchyroll.com [css|ts]"""
+"""Grava no Flecha o Boost de um domínio: o de montado/, se houver, ou o público. Uso: python3 instalar.py crunchyroll.com [css|ts]"""
 import os, sys
 from mcp_local import Mcp
 
 site = os.path.basename(sys.argv[1].rstrip('/'))
-pasta = os.path.join(os.path.dirname(os.path.abspath(__file__)), site)
+raiz = os.path.dirname(os.path.abspath(__file__))
+pasta = next(p for p in (os.path.join(raiz, 'montado', site), os.path.join(raiz, site)) if os.path.isdir(p))
 flecha = Mcp('flecha')
 for ext in sys.argv[2:] or ('css', 'ts'):
     f = os.path.join(pasta, f'{site}.{ext}')
