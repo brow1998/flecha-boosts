@@ -1,0 +1,83 @@
+/* Home: só o que é seu. As regras que escondem as outras fileiras nascem no modelo.ts, porque dependem dos ids da API. */
+html.dp-home #explore-ui-main-content-container { display: flex; flex-direction: column; }
+html.dp-home #explore-ui-main-content-container > * { min-width: 0; }
+html.dp-home #explore-ui-main-content-container > :has([data-testid="hero-carousel-shelf"]) { order: 0; }
+#dp-mais { order: 10; padding: 8px 71px 64px; }
+#dp-mais button { width: 100%; padding: 10px; border: 1px solid #fff6; border-radius: 22px; background: none; color: #fff; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s; }
+#dp-mais button:hover { background: #fff; color: #17171b; }
+:is(#dp-mais, .dp-abas, #dp-lista) :is(button, a):focus-visible { outline: 2px solid #3cd3ee; outline-offset: -2px; }
+
+/* Leveza: fora da tela nada é desenhado, e nenhuma camada fica reservada à toa. */
+html.dp-tudo #explore-ui-main-content-container > :has([data-set-id]) { content-visibility: auto; contain-intrinsic-size: auto 480px; }
+[data-testid="set-shelf"] *, [data-testid="set-skeleton"] *, [data-testid="set-grid"] * { will-change: auto; }
+[data-testid="nav-image-blurred-glass"] { display: none; }
+[data-testid="sub-nav-buttons"] { backdrop-filter: none; background: #2a2c33f2; box-shadow: 0 4px 16px #0006; }
+
+/* Topo: transparente sobre a arte, escurece ao rolar. */
+/* Sem ponto e vírgula: o !important que o monta.py põe anularia o quadro. */
+@keyframes dp-barra { from { opacity: 0 } to { opacity: 1 } }
+@keyframes dp-surge { from { opacity: 0 } to { opacity: 1 } }
+[data-testid="explore-ui-nav-primary"] { background: linear-gradient(#000c, #0000); }
+[data-testid="explore-ui-nav-primary"]::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #111114; animation: dp-barra linear both; animation-timeline: scroll(root); animation-range: 0 240px; }
+[data-testid="nav-gradient-line"], [data-testid="transparent-nav-scrim"] { display: none; }
+
+/* Cartões: um movimento só, e só com transform. */
+[data-testid="set-item"] > div:first-child { transition: transform .2s cubic-bezier(.3, 0, .2, 1); }
+:is([data-testid="set-shelf-item"], [data-testid="set-grid"]) [data-testid="set-item"]:is(:hover, :focus-visible) > div:first-child { transform: scale(1.04); }
+@media (prefers-reduced-motion: reduce) { [data-testid="set-item"]:is(:hover, :focus-visible) > div:first-child { transform: none; } }
+
+/* Série: continuar com a cena do episódio. */
+[data-testid="details-featured-actions"] { align-items: center; }
+a:has(> .dp-cena) { height: auto; padding: 0 24px 0 0; gap: 18px; border-radius: 8px; background: #ffffff1a; color: #fff; overflow: hidden; transition: background-color .15s; }
+a:has(> .dp-cena):is(:hover, :focus-visible) { background: #ffffff2e; }
+a:has(> .dp-cena) > svg { display: none; }
+.dp-cena { order: -1; position: relative; display: block; width: 192px; aspect-ratio: 16 / 9; background: #2d2f36; animation: dp-surge .35s ease; }
+.dp-cena img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dp-cena::after { content: ""; position: absolute; inset: 0; margin: auto; width: 44px; height: 44px; border-radius: 50%; background: #fff url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M8.5 5.5v13l10-6.5z"/></svg>') center / 24px no-repeat; }
+
+/* Temporadas em abas, no lugar do menu. O menu continua na página: é por ele que a aba troca a temporada. */
+.dp-abas { position: relative; min-width: 0; margin: 4px 0 8px; border-bottom: 1px solid #fff2; animation: dp-surge .35s ease; }
+.dp-abas ul { display: flex; gap: 32px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.dp-abas li { flex: none; }
+.dp-abas li button { min-height: 48px; padding: 6px 0 10px; border: 0; background: none; box-shadow: inset 0 0 #fff; color: #a8a9ad; font-family: inherit; font-size: 16px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color .15s, box-shadow .15s; }
+.dp-abas li button:hover { color: #fff; }
+.dp-abas li button[aria-current] { color: #fff; box-shadow: inset 0 -3px #fff; }
+[data-testid="dropdown"].dp-menu { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Episódios em lista: cena, nome com sinopse e duração. */
+[data-testid="set-grid"]:has([data-testid="standard-regular-list-item-title"]) { display: block; }
+[data-testid="set-item"]:has(> [data-testid="standard-regular-list-item-title"]) { display: grid; grid-template-columns: 208px minmax(0, 1fr) auto; align-content: center; gap: 4px 24px; margin: 0 -6px; padding: 12px 16px; border-radius: 8px; transition: background-color .15s; }
+[data-testid="set-item"]:has(> [data-testid="standard-regular-list-item-title"]):is(:hover, :focus-visible) { background: #ffffff12; }
+[data-testid="set-grid"] [data-testid="set-item"]:has(> [data-testid="standard-regular-list-item-title"]) > div:first-child { grid-area: 1 / 1 / 3 / 2; width: 208px; transform: none; }
+[data-testid="standard-regular-list-item-title"] { grid-area: 1 / 2; align-self: end; margin: 0; }
+[data-testid="standard-regular-list-item-description"], [data-testid="standard-regular-list-item-description"] * { font-weight: 400; }
+[data-testid="standard-regular-list-item-description"] { grid-area: 2 / 2; max-width: 760px; margin: 0; color: #a8a9ad; font-size: 15px; font-weight: 400; line-height: 21px; }
+[data-testid="standard-regular-list-metadata"] { grid-area: 1 / 3 / 3 / 4; align-self: center; margin: 0; }
+@media (max-width: 799px) {
+  #dp-mais { padding-inline: 24px; }
+  .dp-cena { width: 128px; }
+  [data-testid="set-item"]:has(> [data-testid="standard-regular-list-item-title"]) { grid-template-columns: 128px minmax(0, 1fr); gap: 2px 12px; }
+  [data-testid="set-grid"] [data-testid="set-item"]:has(> [data-testid="standard-regular-list-item-title"]) > div:first-child { width: 128px; }
+  [data-testid="standard-regular-list-metadata"] { display: none; }
+}
+
+/* Player: o que fica fora dos controles. Os controles moram em shadow DOM, e o estilo deles está no modelo.ts. */
+#dp-pausa { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 0 8%; background: linear-gradient(90deg, #000d, #0006); color: #fff; opacity: 0; pointer-events: none; transition: opacity .4s; }
+#dp-pausa.ativa { opacity: 1; }
+#dp-pausa small { font-size: 17px; color: #c8c9cc; }
+#dp-pausa strong { font-size: 48px; line-height: 56px; }
+#dp-pausa b { font-size: 22px; line-height: 30px; }
+#dp-pausa p { max-width: 640px; margin: 4px 0 0; font-size: 18px; line-height: 27px; color: #dcdde0; }
+#dp-lista { position: absolute; right: 24px; bottom: 144px; z-index: 5; display: flex; flex-direction: column; width: min(520px, calc(100% - 48px)); max-height: calc(100% - 240px); border-radius: 10px; background: #17171bf7; color: #fff; box-shadow: 0 8px 32px #000a; animation: dp-surge .15s ease; }
+#dp-lista header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 20px 12px; }
+#dp-lista h2 { margin: 0; font-size: 20px; line-height: 26px; font-weight: 700; }
+#dp-lista header span { font-size: 14px; color: #a8a9ad; }
+#dp-lista ul { position: relative; margin: 0; padding: 0 8px 8px; list-style: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #fff5 transparent; }
+#dp-lista a { display: grid; grid-template-columns: 144px minmax(0, 1fr); gap: 14px; padding: 10px 12px; border-radius: 8px; color: inherit; text-decoration: none; }
+#dp-lista a:hover { background: #ffffff14; }
+#dp-lista a[aria-current] { background: #ffffff1f; }
+#dp-lista img { width: 144px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #2d2f36; }
+#dp-lista b { display: block; font-size: 15px; line-height: 20px; }
+#dp-lista small { display: block; font-size: 13px; line-height: 18px; color: #a8a9ad; }
+#dp-lista p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 4px 0 0; font-size: 13px; line-height: 18px; color: #c8c9cc; }
+@media (prefers-reduced-motion: reduce) { #dp-pausa, #dp-lista, .dp-abas, .dp-cena { transition: none; animation: none; } }

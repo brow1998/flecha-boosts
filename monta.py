@@ -14,17 +14,26 @@ def forca(css):
     assert not re.search(r'[\w-]+:[^;{}!]+;', css), 'declaração sem !important'
     return css
 
-cr = aqui / 'crunchyroll.com'
-(cr / 'crunchyroll.com.css').write_text(forca((cr / 'estilo.css').read_text()))
-(cr / 'crunchyroll.com.ts').write_text((cr / 'modelo.ts').read_text())
+def usa_comum(site):
+    """Os sites de streaming dividem comum.ts e comum.css; a primeira linha do modelo.ts diz quem usa."""
+    modelo = aqui / site / 'modelo.ts'
+    return modelo.exists() and 'usa comum' in modelo.read_text().split('\n')[0]
+
+for modelo in sorted(aqui.glob('*/modelo.ts')):
+    site = modelo.parent.name
+    comum = (lambda ext: (aqui / f'comum.{ext}').read_text()) if usa_comum(site) else (lambda ext: '')
+    (aqui / site / f'{site}.css').write_text(forca(comum('css') + (aqui / site / 'estilo.css').read_text()))
+    (aqui / site / f'{site}.ts').write_text(comum('ts') + modelo.read_text())
 
 montado = aqui / 'montado'
 shutil.rmtree(montado, ignore_errors=True)
 if extra.is_dir():
-    for site in ('crunchyroll.com', 'myanimelist.net'):
+    for site in sorted(p.name for p in extra.iterdir() if p.is_dir() and (aqui / p.name / f'{p.name}.ts').exists()):
         (montado / site).mkdir(parents=True)
         for ext in ('css', 'ts'):
-            partes = [f.read_text() for f in sorted((extra / site).glob(f'*.{ext}')) if not f.name.startswith('.')]
-            if ext == 'css' and site == 'crunchyroll.com': partes = [forca(p) for p in partes]
+            comum = [extra / f'comum.{ext}'] if usa_comum(site) and (extra / f'comum.{ext}').exists() else []
+            partes = [f.read_text() for f in comum + sorted((extra / site).glob(f'*.{ext}')) if not f.name.startswith('.')]
+            # O CSS do MyAnimeList é escrito já com o !important que precisa.
+            if ext == 'css' and (aqui / site / 'modelo.ts').exists(): partes = [forca(p) for p in partes]
             (montado / site / f'{site}.{ext}').write_text('\n'.join([(aqui / site / f'{site}.{ext}').read_text(), *partes]))
         if (extra / site / 'chave').exists(): (montado / site / 'chave').symlink_to(extra / site / 'chave')

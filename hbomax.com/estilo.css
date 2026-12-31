@@ -1,0 +1,20 @@
+:root { --wf-cor: #a78bfa; --wf-lado: 60px; }
+
+/* Home: destaque, as suas fileiras e depois as do site. */
+.hb-caixa { display: flex; flex-direction: column; }
+.hb-caixa > * { flex: none; order: 9; min-width: 0; max-width: 100%; }
+.hb-caixa > :first-child { order: 0; }
+.hb-caixa > .hb-meu { order: 1; }
+/* Fileira fora da tela não é desenhada; quem busca os títulos dela continua sendo o site. */
+.hb-caixa > :not(:first-child, .hb-meu):has([data-testid$="_rail"]) { content-visibility: auto; contain-intrinsic-size: auto 320px; }
+
+/* Player: os botões do site saem de vista, mas continuam lá para a barra comum clicar. */
+[data-testid="playback_controls"] :is([data-testid="player-ux-skip-back-button"], [data-testid="player-ux-play-pause-button"], [data-testid="player-ux-skip-forward-button"], [data-testid^="chips-"], [data-testid="volume-container"], [data-testid="player-ux-volume-button"], [data-testid="player-ux-track-selector-button"], [data-testid="player-ux-fullscreen-button"], [data-testid="player-ux-asset-title"], [data-testid="player-ux-season-episode"], [data-testid="player-ux-asset-subtitle"]) { visibility: hidden; }
+
+/* Áudio e legenda: painel no canto dos outros, em vez da tela inteira. */
+[data-testid="track_selector"] > div { inset: auto 48px 120px auto; z-index: 7; width: 620px; height: auto; max-width: calc(100% - 96px); border-radius: 10px; background: #17171bf7; box-shadow: 0 8px 32px #000a; }
+[data-testid="track_selector"] > div > div { width: auto; height: auto; margin: 0; padding: 16px 20px; }
+[data-testid="track_selector"] > div > div > p { display: none; }
+
+/* O zoom do cartão fica discreto. */
+a:hover [class*="StyledTileImage"] { transform: scale(1.03); }
