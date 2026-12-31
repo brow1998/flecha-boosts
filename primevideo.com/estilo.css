@@ -1,0 +1,47 @@
+:root { --wf-cor: #1a98ff; }
+
+/* Acesso: azul é incluso no Prime, roxo é outra assinatura sua, âmbar é pago à parte. A frase diz o mesmo que a cor. */
+[data-wf-tom="prime"] { --selo: #4db2ff; }
+[data-wf-tom="canal"] { --selo: #b794ff; }
+:is([data-wf-tom="fora"], [data-wf-tom="gratis"]) { --selo: #ffb52e; }
+/* A frase fica embaixo da capa, sem cobrir a arte. */
+[data-wf-selo] { position: relative; overflow: visible; margin-bottom: 30px; }
+[data-wf-selo]::after { content: "●  " attr(data-wf-selo); position: absolute; inset: calc(100% + 7px) 0 auto; color: var(--selo); font-size: 13px; font-weight: 500; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+[data-testid="entitlement-message"][data-wf-tom] { color: var(--selo); font-weight: 700; }
+
+/* Cartão: realce pequeno no lugar do cartão grande do site, e etiqueta discreta. */
+article[data-testid="card"] [data-testid="packshot"] { border-radius: 6px; overflow: hidden; transition: transform .2s cubic-bezier(.3, 0, .2, 1); }
+article[data-testid="card"]:is(:hover, :focus-within) [data-testid="packshot"] { transform: scale(1.03); }
+article[data-testid="card"] [data-testid="metadata-badge"] { opacity: .85; }
+@media (prefers-reduced-motion: reduce) { article[data-testid="card"]:is(:hover, :focus-within) [data-testid="packshot"] { transform: none; } }
+
+/* Home: destaque, Continuar assistindo e as do site. */
+.pv-caixa { --wf-lado: var(--wf-lado-lido, 56px); display: flex; flex-direction: column; }
+.pv-caixa > * { flex: none; order: 9; min-width: 0; }
+.pv-caixa > .pv-meu { order: 1; }
+.pv-caixa > :first-child:not(.pv-visto) { order: 0; }
+/* O site só busca mais fileiras perto do fim da página; as que já chegaram só são desenhadas perto da tela. */
+.pv-caixa > .pv-visto { content-visibility: auto; contain-intrinsic-size: auto 240px; }
+/* A folga de 750 px da lista só servia ao cartão grande. */
+.pv-caixa [data-testid="card-container-list"] { padding-block: 8px 0; margin-block: -8px 0; }
+
+/* Player: os botões do site saem de vista, mas continuam lá para a barra comum clicar. Os menus deles abrem no canto da barra. */
+#dv-web-player button:is([aria-label^="Retroceder"], [aria-label^="Avançar"], [aria-label="Play"], [aria-label="Pause"], [aria-label="Pausar"], [aria-label="Reproduzir"], [aria-label^="Próximo episódio"], [aria-label*="legendas"], [aria-label="Mute"], [aria-label="Unmute"], [aria-label*="PIP"], [aria-label*="ela cheia"], [aria-label^="Velocidade:"], [aria-label="Velocidade"], [aria-label^="Configurações"]):not(.wf-b) { visibility: hidden; }
+#dv-web-player .atvwebplayersdk-title-text, #dv-web-player .atvwebplayersdk-episode-info { visibility: hidden; }
+
+/* X-Ray: a faixa "Em cena" sai da tela; quem abre é o botão da barra. */
+:has(> .xrayHorizontalListContainer) { visibility: hidden; }
+
+/* Aberto, ele flutua por cima do vídeo, no canto dos outros painéis; o site encolheria o player para abrir uma coluna. */
+#dv-web-player :has(> .atvwebplayersdk-video-surface):has(.xrayFullView) { grid-template: 100% / 100%; }
+#dv-web-player :has(> .atvwebplayersdk-video-surface):has(.xrayFullView) > :is(.atvwebplayersdk-video-surface, .atvwebplayersdk-player-container) { grid-area: 1 / 1; width: 100%; height: 100%; padding: 0; }
+#dv-web-player:has(.xrayFullView) .atvwebplayersdk-xray-container { pointer-events: none; z-index: 7; }
+#dv-web-player .xrayFullView { inset: auto 48px 120px auto; width: 440px; height: min(640px, calc(100% - 180px)); overflow: hidden; border-radius: 10px; background: #17171bf7; box-shadow: 0 8px 32px #000a; pointer-events: auto; }
+#dv-web-player .xrayFullView .xrayVodHeader { inset: 0 0 auto; width: 100%; }
+#dv-web-player .xrayFullView .xrayVodSidePanel { inset: 50px 0 0; width: 100%; height: auto; background: none; }
+#dv-web-player .xrayFullView :is(.xrayVodFullScreenButton, .xrayVodDivider) { display: none; }
+#dv-web-player:has(#wf-lista, #wf-ajustes, div[aria-label="Configurações"]) .xrayFullView { visibility: hidden; }
+
+/* O menu de áudio e legenda abre no mesmo canto dos painéis da barra. A velocidade já está nos ajustes. */
+#dv-web-player div:is([aria-label="Configurações"], [aria-label="Legendas"], [aria-label="Áudio"], [aria-label^="Qualidade"], [aria-label^="Melhorar"]) { position: fixed; inset: auto 48px 120px auto; }
+#dv-web-player div[aria-label="Configurações"] div:has(> div > button[aria-label="Velocidade"]) { display: none; }
